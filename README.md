@@ -1,0 +1,126 @@
+# UncertainDenoise: can a denoiser tell where it is wrong?
+
+A personal research project extending *Learning-Based Uncertainty-Guided Adaptive Image Denoising:
+A Multi-Scale Patch Selection Framework* (A. Shalini, C. J. Joshua, IEEE Access 13, 2025,
+doi:10.1109/ACCESS.2025.3640164).
+
+That paper estimated per-patch uncertainty with **six handcrafted components** and used it to
+choose among classical filters. This project asks the question the paper left open:
+
+> **Does a CNN's *learned* uncertainty point at its real mistakes better than handcrafted
+> uncertainty, does it still work when the noise changes (stronger, or real phone noise), and is
+> it good enough to decide where to spend a bigger network?**
+
+## What is compared
+
+| Uncertainty source | What it is | Extra cost |
+|---|---|---|
+| Learned variance | a second output head predicting the per-pixel error variance (Kendall & Gal 2017) | free |
+| Test-time augmentation | spread of the 8 flip/rotation predictions | 7 light passes |
+| Ensemble (epistemic / total) | spread of 5 independently trained light CNNs (Lakshminarayanan et al. 2017) | 4 light passes |
+| Handcrafted + combiner | the paper's components U1-U4, U6 (U5 needs colour) + a learned combiner | CPU filters |
+| Single components | U1, U3, U6 alone (sign fixed on validation) | CPU filters |
+| Random / Oracle | lower / upper reference (oracle = the true error) | none |
+
+All sources predict the error of the **same light CNN** (8 layers × 32 channels, ~0.06M
+parameters). The **heavy CNN** is DnCNN-S size (17 × 64, ~0.56M).
+
+## How each source is judged
+
+1. **Ranking:** Spearman correlation with the true |error| (pixels and 32×32 patches), and
+   **sparsification / AUSE**: remove the most-uncertain pixels first; a perfect source removes
+   the largest errors first (Ilg et al., ECCV 2018).
+2. **Calibration** (sources in error units): predicted std vs observed RMSE, ENCE and NLL.
+3. **Usefulness:** route the top-*f* uncertain patches to the heavy CNN and plot PSNR against
+   GFLOPs per megapixel, **charging each source its own cost**. The oracle curve is the best any
+   router could do.
+4. **Under shift:** noise σ 15 / 25 / 50 (inside the training range 0-55), σ 70 (outside), and
+   **real** noise: your own phone bursts and, optionally, SIDD.
+
+Denoising quality (PSNR / SSIM) is reported for noisy input, Gaussian, bilateral, non-local means,
+their consensus, light, light + TTA, ensemble mean and heavy.
+
+## Setup (Mac, Apple Silicon is fine)
+
+```bash
+cd ~/Desktop/UncertainDenoise
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+pytest -q                 # torch tests included
+bash scripts/smoke_test.sh   # whole pipeline on a tiny stand-in dataset, ~5 min
+```
+
+## Run it
+
+```bash
+bash scripts/get_data.sh                      # Train400, Set12, BSD68 from the DnCNN repository
+# real noise (strongly recommended; see docs/CAPTURE.md):
+python scripts/make_phone_pairs.py data/phone_bursts data/phone_pairs
+bash scripts/run_all.sh                       # 5 light seeds + heavy + combiner + evaluation
+```
+
+`run_all.sh` takes roughly 1-2 hours on an M-series Mac, mostly the heavy model. Individual steps:
+
+```bash
+python scripts/train.py --config configs/base.yaml configs/light.yaml --run light_s0 --set train.seed=0
+python scripts/train.py --config configs/base.yaml configs/heavy.yaml --run heavy
+python scripts/fit_handcrafted.py             # validation images only
+python scripts/evaluate.py                    # -> results/ (tables + figures)
+```
+
+## Outputs (`results/`)
+
+| File | Contents |
+|---|---|
+| `denoising.csv` | PSNR / SSIM per method, test set and noise condition |
+| `uncertainty.csv` | Spearman, AUSE, ENCE, NLL per source and condition |
+| `routing.csv`, `routing_summary.csv` | quality-vs-compute curves; PSNR at 25% routed and share of the oracle's gain |
+| `sparsification.csv`, `calibration.csv` | curve data behind the figures |
+| `timing.csv` | wall-clock per source (the paper's efficiency theme) |
+| `figures/` | `routing.png`, `sparsification.png`, `ause_heatmap.png`, `spearman_patch_heatmap.png`, `calibration.png`, per-image `example_*.png`, `training.png` |
+
+## Design decisions worth knowing
+
+- **The variance head cannot change the denoised image** (`detach_var: true`, loss `mse+nll`):
+  the denoiser is exactly an MSE DnCNN, so uncertainty is compared on equal footing.
+  `loss: nll` / `beta_nll` with `detach_var: false` are available as ablations.
+- **Nothing is tuned on test data.** The combiner and component signs are fitted on 32 held-out
+  Train400 images; models use the final checkpoint of a fixed schedule.
+- **Noise is reproducible:** every method sees the identical noisy image (seeded per image and σ).
+- **Blind setting:** classical filters estimate σ themselves (Immerkær 1996), as the CNNs do.
+- **Grayscale** throughout (standard for DnCNN comparisons), so the chromatic component U5 is
+  implemented but not used; phone and SIDD images are converted to grayscale.
+
+## Layout
+
+```
+configs/   base.yaml (data, training, evaluation), light.yaml, heavy.yaml, smoke.yaml
+docs/      CAPTURE.md (phone burst protocol)
+scripts/   get_data.sh, train.py, fit_handcrafted.py, evaluate.py, make_phone_pairs.py,
+           make_sidd_pairs.py, run_all.sh, smoke_test.sh
+src/udenoise/
+  data.py           images, patches, reproducible noise, real pairs
+  classical.py      Gaussian / bilateral / NLM / consensus, Immerkær noise estimate
+  handcrafted.py    the paper's components + combiner
+  models.py         DnCNN with variance head, FLOP counting
+  losses.py         mse, mse+nll, nll, beta-nll
+  train.py          training loop        infer.py   prediction, TTA, ensemble
+  metrics.py        PSNR, SSIM, Spearman, sparsification/AUSE, calibration
+  routing.py        uncertainty-guided routing curves
+  evaluate.py       the full study      figures.py  all figures
+  realnoise.py      phone bursts -> pairs; SIDD -> pairs
+tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
+```
+
+## References
+
+- K. Zhang et al., Beyond a Gaussian Denoiser: Residual Learning of Deep CNN for Image Denoising, IEEE TIP 2017 (DnCNN; Train400 / Set12 / BSD68 via github.com/cszn/DnCNN).
+- A. Kendall, Y. Gal, What Uncertainties Do We Need in Bayesian Deep Learning for Computer Vision?, NeurIPS 2017.
+- B. Lakshminarayanan et al., Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles, NeurIPS 2017.
+- M. Seitzer et al., On the Pitfalls of Heteroscedastic Uncertainty Estimation with Probabilistic Neural Networks, ICLR 2022 (β-NLL).
+- E. Ilg et al., Uncertainty Estimates and Multi-Hypotheses Networks for Optical Flow, ECCV 2018 (sparsification, AUSE).
+- D. Levi et al., Evaluating and Calibrating Uncertainty Prediction in Regression Tasks, Sensors 2022 (ENCE).
+- J. Immerkær, Fast Noise Variance Estimation, CVIU 1996.
+- A. Abdelhamed, S. Lin, M. S. Brown, A High-Quality Denoising Dataset for Smartphone Cameras, CVPR 2018 (SIDD).
+- K. Yu et al., Path-Restore, IEEE TPAMI 2021; X. Kong et al., ClassSR, CVPR 2021 (related: learned routing by difficulty).
+- A. Shalini, C. J. Joshua, Learning-Based Uncertainty-Guided Adaptive Image Denoising, IEEE Access 13, 2025.
