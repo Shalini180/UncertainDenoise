@@ -1,0 +1,14 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+data/
+runs/
+results/
+ref_dncnn/
+*.pt
+.DS_Store
+data_smoke/
+runs_smoke/
+results*/

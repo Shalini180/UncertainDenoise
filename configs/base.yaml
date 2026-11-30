@@ -1,0 +1,38 @@
+# Data locations (see scripts/get_data.sh and docs/CAPTURE.md)
+data:
+  train_dir: data/Train400        # 400 grayscale 180x180 images (DnCNN training set)
+  n_val: 32                       # held-out Train400 images: validation + fitting the handcrafted combiner
+  split_seed: 0
+  test_sets:                      # never used for training or tuning
+    - {name: Set12, kind: synthetic, dir: data/Set12, sigmas: [15, 25, 50, 70]}
+    - {name: BSD68, kind: synthetic, dir: data/BSD68, sigmas: [15, 25, 50, 70]}
+    - {name: Phone, kind: real, dir: data/phone_pairs}   # your own bursts (scripts/make_phone_pairs.py)
+    - {name: SIDD, kind: real, dir: data/sidd_pairs}     # optional (scripts/make_sidd_pairs.py)
+
+train:
+  seed: 0
+  device: auto                    # cuda > mps (Apple Silicon) > cpu
+  patch: 48
+  sigma_range: [0, 55]            # blind training range; sigma 70 at test time is out of range
+  batch: 64
+  lr: 1.0e-3
+  lr_min: 1.0e-6
+  loss: mse+nll                   # mse | mse+nll | nll | beta_nll  (see src/udenoise/losses.py)
+  beta: 0.5
+  grad_clip: 1.0
+  val_every: 2000
+  num_workers: 2
+
+eval:
+  device: auto
+  patch: 32                       # routing / patch-level metrics granularity
+  budget_fraction: 0.25           # summary: PSNR when 25% of patches get the heavy model
+  n_examples: 2                   # images per condition saved for example figures
+  light_models:                   # ensemble; member 0 is THE light model whose errors are predicted
+    - runs/light_s0/final.pt
+    - runs/light_s1/final.pt
+    - runs/light_s2/final.pt
+    - runs/light_s3/final.pt
+    - runs/light_s4/final.pt
+  heavy_model: runs/heavy/final.pt
+  combiner: runs/handcrafted/combiner.pkl

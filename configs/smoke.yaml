@@ -1,0 +1,2 @@
+# Tiny run to check the pipeline end to end (minutes). Numbers are meaningless.
+train: {iters: 200, val_every: 100, num_workers: 0}
