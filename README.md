@@ -43,20 +43,17 @@ their consensus, light, light + TTA, ensemble mean and heavy.
 ## Setup (Mac, Apple Silicon is fine)
 
 ```bash
-cd ~/Desktop/UncertainDenoise
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && pip install -e .
-pytest -q                 # torch tests included
-bash scripts/smoke_test.sh   # whole pipeline on a tiny stand-in dataset, ~5 min
+cd ~/Downloads/UncertainDenoise
+bash scripts/setup.sh     # venv + packages + data + tests + smoke test; log in logs/setup.log
 ```
 
 ## Run it
 
 ```bash
-bash scripts/get_data.sh                      # Train400, Set12, BSD68 from the DnCNN repository
+# (setup.sh already ran get_data.sh: Train400, Set12, BSD68 from the DnCNN repository)
 # real noise (strongly recommended; see docs/CAPTURE.md):
 python scripts/make_phone_pairs.py data/phone_bursts data/phone_pairs
-bash scripts/run_all.sh                       # 5 light seeds + heavy + combiner + evaluation
+bash scripts/run_all.sh                       # 5 light seeds + heavy + combiner + evaluation (log: logs/run_all.log)
 ```
 
 `run_all.sh` takes roughly 1-2 hours on an M-series Mac, mostly the heavy model. Individual steps:
