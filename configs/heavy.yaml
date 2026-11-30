@@ -1,3 +1,6 @@
-# Heavy denoiser: DnCNN-S size, 17 layers x 64 channels (~0.56M params).
+# Heavy denoiser: DnCNN-S size, 17 layers x 64 channels (~0.57M params).
+# Budget measured on an M-series Mac (MPS): ~0.25 s/iteration -> ~50 min.
+# Shorter than the original DnCNN schedule (~180k iterations), so absolute PSNR is a few tenths
+# of a dB below published DnCNN-S; every comparison here uses the same trained models.
 model: {depth: 17, width: 64, detach_var: true}
-train: {iters: 60000}
+train: {iters: 12000, patch: 40, batch: 48}

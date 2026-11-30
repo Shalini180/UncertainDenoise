@@ -1,3 +1,4 @@
 # Light denoiser: 8 layers x 32 channels (~0.06M params). Five seeds form the ensemble.
+# Budget measured on an M-series Mac (MPS): ~0.06 s/iteration -> ~10 min per seed.
 model: {depth: 8, width: 32, detach_var: true}
-train: {iters: 30000}
+train: {iters: 10000, patch: 40, batch: 64}

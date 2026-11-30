@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full pipeline on the real data. Roughly 1-2 hours on an M-series Mac (mostly the heavy model).
+# Full pipeline on the real data. Roughly 1h45 on an M-series Mac (mostly the heavy model).
 # Progress is written to logs/run_all.log; finished runs are skipped if you start it again.
 #   cd ~/Downloads/UncertainDenoise && bash scripts/run_all.sh
 set -euo pipefail

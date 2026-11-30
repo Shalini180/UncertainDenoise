@@ -56,7 +56,9 @@ python scripts/make_phone_pairs.py data/phone_bursts data/phone_pairs
 bash scripts/run_all.sh                       # 5 light seeds + heavy + combiner + evaluation (log: logs/run_all.log)
 ```
 
-`run_all.sh` takes roughly 1-2 hours on an M-series Mac, mostly the heavy model. Individual steps:
+`run_all.sh` takes roughly 1h45 on an M-series Mac (5 light models ~10 min each, heavy ~50 min).
+Training budgets are shorter than the original DnCNN schedule, so absolute PSNR sits a few tenths
+of a dB below published numbers; all comparisons use the same models, so they are unaffected. Individual steps:
 
 ```bash
 python scripts/train.py --config configs/base.yaml configs/light.yaml --run light_s0 --set train.seed=0

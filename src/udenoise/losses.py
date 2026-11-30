@@ -46,4 +46,4 @@ def denoise_loss(
         loss = (per * torch.exp(logvar).detach() ** beta).mean() / (
             torch.exp(logvar).detach() ** beta
         ).mean()
-    return loss, {"mse": float(mse), "nll": float(nll)}
+    return loss, {"mse": float(mse.detach()), "nll": float(nll.detach())}
