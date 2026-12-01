@@ -14,7 +14,8 @@ choose among classical filters. This project asks the question the paper left op
 **First results: [docs/RESULTS.md](docs/RESULTS.md).** In short: the free learned variance is the
 best and best-calibrated uncertainty everywhere; the paper's handcrafted uncertainty matches it
 inside the training noise range but breaks at an unseen noise level; and every signal loses its
-routing value under that shift.
+routing value under that shift, even a router trained specifically to predict where the heavy
+model helps.
 
 ## What is compared
 

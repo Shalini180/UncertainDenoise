@@ -237,6 +237,7 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
         at = g[np.isclose(g["fraction"], budget)].set_index("source")["psnr"]
         base = g[(g["fraction"] == 0) & (g["source"] == "oracle")]["psnr"].iloc[0]
         top = at.get("oracle", np.nan) - base
+        rnd = at.get("random", np.nan)
         for src, v in at.items():
             cap.append(
                 {
@@ -246,6 +247,12 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
                     f"psnr_at_{budget:.2f}": v,
                     "gain_db": v - base,
                     "share_of_oracle_gain": (v - base) / top if top > 0 else np.nan,
+                    # how much of the oracle's advantage OVER RANDOM the signal keeps: random
+                    # routing gets better when the heavy model's gain is spread evenly, so this
+                    # isolates the value of choosing patches
+                    "selectivity": (v - rnd) / (top + base - rnd)
+                    if top + base - rnd > 0
+                    else np.nan,
                 }
             )
     pd.DataFrame(cap).to_csv(out / "routing_summary.csv", index=False)

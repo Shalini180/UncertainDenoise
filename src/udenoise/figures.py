@@ -270,6 +270,8 @@ def training_figure(run_dirs: list[Path], path: Path) -> None:
         if not log.exists():
             continue
         df = pd.read_json(log, lines=True)
+        if "val_psnr_s25" not in df:  # e.g. router runs log different metrics
+            continue
         col = list(COLORS.values())[i % 5]
         axes[0].plot(df["step"], df["val_psnr_s25"], color=col, linewidth=2, label=rd.name)
         axes[1].plot(df["step"], df["val_nll_s25"], color=col, linewidth=2, label=rd.name)

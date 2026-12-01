@@ -23,7 +23,10 @@ ensemble K=5; routing patches 32×32.
    signal wins on cost. **At σ=70 every signal collapses to roughly random.** Uncertainty says
    where the light model is wrong, not where the heavy model would help, and under a shift
    those two stop coinciding.
-5. **Cost:** median per BSD68 image on the Mac: light 40 ms, heavy 106 ms,
+5. **A router trained to predict the heavy model's gain does not fix it** (Step 12, section 6):
+   it matches uncertainty routing in range and keeps only slightly more selectivity at σ=70;
+   the uncertainty map does not help as a router input.
+6. **Cost:** median per BSD68 image on the Mac: light 40 ms, heavy 106 ms,
    5-model ensemble 79 ms, TTA ×8 175 ms, handcrafted pipeline (CPU) 271 ms.
 
 ## 1. Denoising quality (PSNR, dB)
@@ -135,6 +138,71 @@ The x-axis of the figure charges each signal its own cost (TTA = 8 light passes,
 ![example σ=25](figures/example_BSD68_sigma25_test001.png)
 ![example σ=50](figures/example_BSD68_sigma50_test002.png)
 
+
+## 6. Step 12: can a router trained to predict the heavy model's gain fix the collapse?
+
+A 7.5k-parameter CNN (≈15k FLOPs/pixel, 12% of the light model) was trained to predict the
+patch-level error reduction of the heavy model, `mean[(light−clean)²] − mean[(heavy−clean)²]`,
+with a Huber + pairwise ranking loss, on σ ∈ [0, 55] only, with and without the light model's
+predicted log-variance as an extra input. Model selection used validation σ = 25 and 50.
+
+**Answer: no.** The routers match uncertainty routing in range and are at most marginally better
+at σ = 70; feeding the uncertainty map as an input does not help (the version without it is
+equal or better everywhere). Both routers' validation score plateaued after ~500 of 2000 steps.
+
+**Selectivity at 25% routed** — the share of the oracle's advantage *over random routing* that
+a signal keeps, `(signal − random) / (oracle − random)`. This corrects the raw share of oracle
+gain for the fact that random routing itself gets better when the heavy model's gain is spread
+evenly (as it is at σ = 70). 1 = picks like the oracle, 0 = no better than random.
+
+**BSD68**
+
+| Signal | σ=15 | σ=25 | σ=50 | σ=70 (unseen) |
+|---|---|---|---|---|
+| Learned variance (free) | 0.68 | 0.61 | 0.43 | 0.16 |
+| Handcrafted (paper) + combiner | 0.66 | 0.61 | 0.41 | -0.05 |
+| Ensemble, total | 0.68 | 0.61 | 0.43 | 0.16 |
+| Test-time augmentation | 0.66 | 0.64 | 0.46 | 0.07 |
+| Gain router (with uncertainty input) | 0.56 | 0.57 | 0.46 | 0.20 |
+| Gain router (no uncertainty input) | 0.63 | 0.62 | 0.49 | 0.24 |
+
+**Set12**
+
+| Signal | σ=15 | σ=25 | σ=50 | σ=70 (unseen) |
+|---|---|---|---|---|
+| Learned variance (free) | 0.64 | 0.59 | 0.54 | 0.04 |
+| Handcrafted (paper) + combiner | 0.56 | 0.56 | 0.49 | -0.04 |
+| Ensemble, total | 0.65 | 0.61 | 0.54 | 0.04 |
+| Test-time augmentation | 0.67 | 0.71 | 0.55 | 0.00 |
+| Gain router (with uncertainty input) | 0.45 | 0.57 | 0.51 | 0.06 |
+| Gain router (no uncertainty input) | 0.69 | 0.65 | 0.54 | 0.08 |
+
+What this shows:
+- Selectivity already shrinks inside the training range as noise grows (learned variance on
+  BSD68: 0.68 → 0.61 → 0.43), and drops to 0.16 / 0.04 at σ = 70. The paper's handcrafted
+  signal falls *below* random there (−0.05 / −0.04).
+- The learned routers keep a little more at σ = 70 (0.20–0.24 on BSD68, 0.06–0.08 on Set12), but
+  these differences are a few hundredths of a dB and were not tested for significance per image.
+- So routing under a noise shift is hard even for a model trained for exactly that job, with the
+  same training range: what changes at σ = 70 is *where the heavy model helps*, and nothing
+  trained on σ ≤ 55 sees that. The direct remedy is exposure (training the router, or both
+  models, on a wider noise range), which is the next experiment.
+
+![routing by gain vs uncertainty](figures/routing_router.png)
+
+Raw share of the oracle's gain at 25% routed (BSD68), for reference:
+
+| Signal | σ=15 | σ=25 | σ=50 | σ=70 (unseen) |
+|---|---|---|---|---|
+| Learned variance (free) | 82% | 78% | 70% | 63% |
+| Handcrafted (paper) + combiner | 80% | 78% | 69% | 54% |
+| Ensemble, total | 82% | 78% | 70% | 63% |
+| Test-time augmentation | 81% | 80% | 72% | 59% |
+| Gain router (with uncertainty input) | 75% | 76% | 72% | 65% |
+| Gain router (no uncertainty input) | 79% | 79% | 73% | 67% |
+| Random | 43% | 43% | 48% | 56% |
+| Oracle | 100% | 100% | 100% | 100% |
+
 ## Set12 (same tables)
 
 **AUSE**
@@ -194,7 +262,6 @@ The x-axis of the figure charges each signal its own cost (TTA = 8 light passes,
 ## Next experiments
 
 1. Real noise: phone bursts → `scripts/make_phone_pairs.py`, then `bash scripts/reevaluate.sh`.
-2. A **gain router**: a tiny network trained to predict where the heavy model reduces error
-   (target: |e_light|² − |e_heavy|²), compared with uncertainty routing, especially at σ=70.
-3. Train with σ up to 75 and check whether handcrafted uncertainty recovers (is its failure
+2. ~~Gain router~~ done in Step 12: it does not fix the collapse (section 6).
+3. Train the denoisers and router with σ up to 75 and check whether handcrafted uncertainty recovers (is its failure
    about range or about the features?).
