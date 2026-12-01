@@ -3,6 +3,10 @@
 # Progress is written to logs/run_all.log; finished runs are skipped if you start it again.
 #   cd ~/Downloads/UncertainDenoise && bash scripts/run_all.sh
 set -euo pipefail
+# keep the Mac awake while this runs (macOS caffeinate); re-executes itself once
+if [ -z "${CAFFEINATED:-}" ] && command -v caffeinate >/dev/null; then
+  CAFFEINATED=1 exec caffeinate -i bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.."
 mkdir -p logs
 exec > >(tee -a logs/run_all.log) 2>&1

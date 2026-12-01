@@ -17,7 +17,7 @@ The uncertainty sources all try to predict the error of the SAME light model (en
 from __future__ import annotations
 
 import json
-import math
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -82,12 +82,12 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
     rng = np.random.default_rng(0)
 
     for set_name, cond, items in iter_conditions(cfg):
-        print(f"== {set_name} {cond}: {len(items)} images")
+        print(f"== {set_name} {cond}: {len(items)} images ({time.strftime('%H:%M:%S')})")
         for idx, (name, clean, noisy) in enumerate(items):
             cls, t_cls = timed(classical.all_classical, noisy)
             comps, t_comp = timed(handcrafted.components, noisy, cls)
             feats = handcrafted.feature_stack(comps)
-            hc, t_comb = timed(comb.predict_map, feats, noisy.shape)
+            hc, t_comb = timed(comb.predict_std_map, feats, noisy.shape)
             (light_mean, light_var), t_light = timed(
                 predict, lights[0], noisy, device, device=device
             )
@@ -135,8 +135,7 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
                 "tta": np.sqrt(tta["tta_var"]),
                 "ensemble_epistemic": np.sqrt(ens["epistemic"]),
                 "ensemble_total": np.sqrt(light_var + ens["epistemic"]),
-                # E|e| = sigma * sqrt(2/pi) for a Gaussian error: convert to a std
-                "handcrafted": hc * math.sqrt(math.pi / 2),
+                "handcrafted": hc,  # already a std (Combiner.predict_std_map)
                 **{s: signs[s] * comps[s] for s in SINGLE},
                 "random": rng.random(err.shape).astype(np.float32),
                 "oracle": np.abs(err),

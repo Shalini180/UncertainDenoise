@@ -137,8 +137,20 @@ class Combiner:
         self.model.fit(np.concatenate(X), np.concatenate(y))
         return self
 
+    # For Gaussian error e = sigma * z: E[log|z|] = -(euler_gamma + ln 2) / 2, so
+    # exp(E[log|e|]) = 0.530 * sigma. Dividing by 0.530 turns the regressor's output into a std.
+    LOG_ABS_TO_STD = float(np.exp((np.euler_gamma + np.log(2.0)) / 2.0))
+
+    def predict_std_map(self, feats: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+        """Predicted error std map (image units), for calibration against the true error."""
+        return (
+            (np.exp(self.model.predict(feats)) * self.LOG_ABS_TO_STD)
+            .reshape(shape)
+            .astype(np.float32)
+        )
+
     def predict_map(self, feats: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
-        """Predicted |error| map (same units as the image)."""
+        """Predicted typical |error| (geometric mean) map, same units as the image."""
         return (
             (np.exp(self.model.predict(feats)) - self.eps)
             .clip(min=0)

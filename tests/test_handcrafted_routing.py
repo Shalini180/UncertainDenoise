@@ -62,3 +62,16 @@ def test_burst_averaging_recovers_clean(camera):
         metrics.psnr(camera[inner], pair["clean"][inner])
         > metrics.psnr(camera[inner], frames[0][inner]) + 6
     )
+
+
+def test_combiner_std_is_calibrated_for_gaussian_errors():
+    """A feature that encodes the true error std must give a calibrated std map (ENCE small)."""
+    rng = np.random.default_rng(0)
+    sigma = np.repeat(np.linspace(0.01, 0.2, 64)[:, None], 64, axis=1).astype(np.float32)
+    feats = np.stack([sigma.ravel()] * 5, axis=1)
+    errs = [np.abs(rng.standard_normal(sigma.shape) * sigma) for _ in range(20)]
+    comb = handcrafted.Combiner(max_iter=100).fit([feats] * 20, errs, n_per_image=4096)
+    std = comb.predict_std_map(feats, sigma.shape)
+    assert np.median(std / sigma) == pytest.approx(1.0, abs=0.1)
+    e = rng.standard_normal(sigma.shape) * sigma
+    assert metrics.calibration_bins(std, e)["ence"] < 0.15
