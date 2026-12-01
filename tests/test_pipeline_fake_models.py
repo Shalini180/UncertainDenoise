@@ -41,7 +41,8 @@ cfg = load_config(str(Path(sys.argv[3]) / "configs/base.yaml"), overrides=[
     f"data.train_dir={root}/Train", "data.n_val=4",
     f"data.test_sets=[{{name: BSD68, kind: synthetic, dir: {root}/Test, sigmas: [25, 70]}}]",
     "eval.light_models=[runs/light_s0.pt, runs/light_s1.pt, runs/light_s2.pt]",
-    f"eval.combiner={out}/hc/combiner.pkl", "eval.n_boot=10"])
+    f"eval.combiner={out}/hc/combiner.pkl", "eval.n_boot=10",
+    f"eval.extra_combiners={{handcrafted_wide: {out}/hc/combiner.pkl}}"])
 fit(cfg, out / "hc", sigmas=(25,))
 evaluate(cfg, out / "results")
 make_all(out / "results")
@@ -71,6 +72,7 @@ def test_evaluation_pipeline(smoke_root, tmp_path):
         "figures/routing.png",
         "figures/ause_heatmap.png",
         "figures/calibration.png",
+        "figures/routing_wide.png",
     ):
         assert (res / f).exists(), f
     assert json.loads((res / "meta.json").read_text())["K"] == 3
@@ -80,3 +82,5 @@ def test_evaluation_pipeline(smoke_root, tmp_path):
     o = unc[unc["source"] == "oracle"]["ause"]
     r_ = unc[unc["source"] == "random"]["ause"]
     assert (o < 1e-9).all() and (r_ > 0.2).all()
+    assert unc[unc["source"] == "handcrafted_wide"]["ence"].notna().all()
+    assert "selectivity" in pd.read_csv(res / "routing_summary.csv")

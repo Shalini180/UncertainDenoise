@@ -39,6 +39,9 @@ eval:
   routers:                        # optional; skipped if the checkpoint does not exist
     gain_router: runs/router/best.pt
     gain_router_nounc: runs/router_nounc/best.pt
+    gain_router_nounc_wide: runs/router_nounc_wide/best.pt   # Step 14 diagnostic
+  extra_combiners:                # Step 14 diagnostic: combiner fitted on validation sigma up to 70
+    handcrafted_wide: runs/handcrafted_wide/combiner.pkl
 
 # Gain router (src/udenoise/router.py): learns where the heavy model helps.
 router:

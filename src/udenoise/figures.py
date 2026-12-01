@@ -36,16 +36,28 @@ LABELS = {
     "U6_texture": "Handcrafted U6 only",
     "gain_router": "Gain router (learned)",
     "gain_router_nounc": "Gain router, no uncertainty input",
+    "handcrafted_wide": "Handcrafted + combiner fitted up to σ=70 (diagnostic)",
+    "gain_router_nounc_wide": "Gain router trained up to σ=75 (diagnostic)",
     "random": "Random",
     "oracle": "Oracle (true error)",
 }
 ROUTER_FOCUS = ["aleatoric", "handcrafted", "gain_router", "gain_router_nounc", "random", "oracle"]
+WIDE_FOCUS = [
+    "aleatoric",
+    "handcrafted",
+    "handcrafted_wide",
+    "gain_router_nounc",
+    "gain_router_nounc_wide",
+    "random",
+    "oracle",
+]
 ORDER = [
     "aleatoric",
     "ensemble_total",
     "ensemble_epistemic",
     "tta",
     "handcrafted",
+    "handcrafted_wide",
     "U3_disagreement",
     "random",
     "oracle",
@@ -83,12 +95,14 @@ METRIC_NAMES = {
 
 
 def _line(ax, x, y, src):
-    ls = "--" if src in ("random", "oracle") else "-"
+    # a "_wide" variant (trained on a wider noise range) keeps its base entity's hue, dotted
+    base = src.removesuffix("_wide")
+    ls = "--" if src in ("random", "oracle") else (":" if src != base else "-")
     ax.plot(
         x,
         y,
         ls,
-        color=COLORS.get(src, TEXT2),
+        color=COLORS.get(base, TEXT2),
         linewidth=2 if src not in ("random", "oracle") else 1.5,
         label=LABELS.get(src, src),
     )
@@ -318,6 +332,15 @@ def make_all(results: Path, runs: Path | None = None) -> list[Path]:
             title="Routing by learned gain vs. by uncertainty",
         )
         made.append(figs / "routing_router.png")
+    if set(route["source"]) & {"handcrafted_wide", "gain_router_nounc_wide"}:
+        routing_figure(
+            route,
+            meta,
+            figs / "routing_wide.png",
+            sources=WIDE_FOCUS,
+            title="Does seeing stronger noise in training restore routing? (dotted = wide range)",
+        )
+        made.append(figs / "routing_wide.png")
     for npz in sorted((results / "examples").glob("*.npz"))[:6]:
         example_figure(npz, figs / f"example_{npz.stem}.png")
         made.append(figs / f"example_{npz.stem}.png")

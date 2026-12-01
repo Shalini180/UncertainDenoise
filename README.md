@@ -73,6 +73,7 @@ python scripts/train.py --config configs/base.yaml configs/heavy.yaml --run heav
 python scripts/fit_handcrafted.py             # validation images only
 python scripts/evaluate.py                    # -> results/ (tables + figures)
 bash scripts/run_router.sh                    # Step 12: gain routers (+/- uncertainty input) + re-evaluation
+bash scripts/run_wide.sh                      # Step 14 diagnostic: router + combiner see sigma up to 75
 ```
 
 ## Outputs (`results/`)

@@ -62,6 +62,13 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
     heavy = load_model(resolve(ec["heavy_model"]), device)
     comb = handcrafted.Combiner.load(resolve(ec["combiner"]))
     signs = json.loads((resolve(ec["combiner"]).parent / "signs.json").read_text())
+    extra_combs = {}
+    for name, path in (ec.get("extra_combiners") or {}).items():
+        if resolve(path).exists():
+            extra_combs[name] = handcrafted.Combiner.load(resolve(path))
+        else:
+            print(f"combiner {name}: {path} not found, skipped")
+    std_names = set(STD_SOURCES) | set(extra_combs)
     routers = {}
     for name, path in (ec.get("routers") or {}).items():
         if not resolve(path).exists():
@@ -82,6 +89,7 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
         "oracle": 0,
         **{s: 0 for s in SINGLE},
         **{n: r.flops_per_pixel() for n, r in routers.items()},
+        **{n: 0 for n in extra_combs},
     }
     fractions = routing.DEFAULT_FRACTIONS
     den_rows, unc_rows, time_rows = [], [], []
@@ -145,18 +153,19 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
                 "ensemble_epistemic": np.sqrt(ens["epistemic"]),
                 "ensemble_total": np.sqrt(light_var + ens["epistemic"]),
                 "handcrafted": hc,  # already a std (Combiner.predict_std_map)
+                **{n: c.predict_std_map(feats, noisy.shape) for n, c in extra_combs.items()},
                 **{s: signs[s] * comps[s] for s in SINGLE},
                 "random": rng.random(err.shape).astype(np.float32),
                 "oracle": np.abs(err),
             }
             for src, u in maps.items():
-                rep = metrics.uncertainty_report(u, err, p, std_units=src in STD_SOURCES)
+                rep = metrics.uncertainty_report(u, err, p, std_units=src in std_names)
                 unc_rows.append(
                     {"set": set_name, "cond": cond, "image": name, "source": src, **rep}
                 )
                 sp = metrics.sparsification(u, err)
                 sparse[(set_name, cond, src)].append(sp["model"])
-                if src in STD_SOURCES:
+                if src in std_names:
                     k = rng.choice(err.size, size=min(20000, err.size), replace=False)
                     calib[(set_name, cond, src)].append((u.ravel()[k], err.ravel()[k]))
                 mode = src if src in ("random", "oracle") else "score"

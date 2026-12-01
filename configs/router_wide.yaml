@@ -1,0 +1,3 @@
+# Step 14 DIAGNOSTIC: the router (no uncertainty input) trained on sigma up to 75, so sigma 70 is
+# no longer unseen for it. Tests whether the routing collapse is about exposure to that noise.
+router: {use_uncertainty: false, sigma_range: [0, 75]}
