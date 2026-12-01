@@ -11,6 +11,11 @@ choose among classical filters. This project asks the question the paper left op
 > uncertainty, does it still work when the noise changes (stronger, or real phone noise), and is
 > it good enough to decide where to spend a bigger network?**
 
+**First results: [docs/RESULTS.md](docs/RESULTS.md).** In short: the free learned variance is the
+best and best-calibrated uncertainty everywhere; the paper's handcrafted uncertainty matches it
+inside the training noise range but breaks at an unseen noise level; and every signal loses its
+routing value under that shift.
+
 ## What is compared
 
 | Uncertainty source | What it is | Extra cost |
