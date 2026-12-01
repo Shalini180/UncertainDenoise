@@ -7,6 +7,9 @@ log-variance of the remaining error (heteroscedastic aleatoric uncertainty, Kend
 NeurIPS 2017). With detach_var=True the head sees detached features, so learning the variance
 cannot change the denoised image: PSNR is exactly that of an MSE-only DnCNN, and the uncertainty
 is a pure add-on. detach_var=False trains both jointly (an ablation).
+Extra inputs: with in_channels > channels the network also receives side information (Part 2: a
+map of how many frames each pixel was imaged with); the residual is taken on the first
+`channels` input channels only.
 """
 
 from __future__ import annotations
@@ -25,9 +28,16 @@ class DnCNNU(nn.Module):
         channels: int = 1,
         detach_var: bool = True,
         logvar_init: float = -7.0,
+        in_channels: int | None = None,
     ):
         super().__init__()
-        layers: list[nn.Module] = [nn.Conv2d(channels, width, 3, padding=1), nn.ReLU(inplace=True)]
+        in_channels = in_channels or channels
+        if in_channels < channels:
+            raise ValueError("in_channels must include the image channels")
+        layers: list[nn.Module] = [
+            nn.Conv2d(in_channels, width, 3, padding=1),
+            nn.ReLU(inplace=True),
+        ]
         for _ in range(depth - 2):
             layers += [
                 nn.Conv2d(width, width, 3, padding=1, bias=False),
@@ -43,12 +53,14 @@ class DnCNNU(nn.Module):
             nn.Conv2d(half, channels, 3, padding=1),
         )
         self.detach_var = detach_var
+        self.channels = channels
         self.hparams = {
             "depth": depth,
             "width": width,
             "channels": channels,
             "detach_var": detach_var,
             "logvar_init": logvar_init,
+            "in_channels": in_channels,
         }
         for m in self.modules():
             if isinstance(m, nn.Conv2d):
@@ -64,7 +76,7 @@ class DnCNNU(nn.Module):
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         h = self.body(x)
-        mean = x - self.noise_head(h)
+        mean = x[:, : self.channels] - self.noise_head(h)
         logvar = self.var_head(h.detach() if self.detach_var else h).clamp(-18.0, 2.0)
         return mean, logvar
 

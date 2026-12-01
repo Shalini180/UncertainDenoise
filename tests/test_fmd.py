@@ -104,3 +104,25 @@ def test_training_crop(fake_fmd, tmp_path):
         seen |= set(np.unique(counts).astype(int))
     assert {1, 8} <= seen  # both ends of the range occur
     assert np.allclose(fmd.count_input(np.array([1.0, 4.0])), [1.0, 0.5])
+
+
+def test_frame_pool_pickles_without_data(fake_fmd, tmp_path):
+    import pickle
+
+    index = fmd.build_cache(fake_fmd, tmp_path / "cache")
+    f = fmd.FOV.load(tmp_path / "cache", index, "Confocal_FISH", "1", n_ref=4, patch=16)
+    first = f.pool[0].copy()  # opens the memory map
+    blob = pickle.dumps(f.pool)
+    assert len(blob) < 5_000  # path and indices only, not the frames
+    assert np.array_equal(pickle.loads(blob)[0], first)
+
+
+def test_corrected_mse_removes_reference_noise():
+    rng = np.random.default_rng(0)
+    truth = rng.random((64, 64)).astype(np.float32)
+    frames = truth + 0.1 * rng.standard_normal((40, 64, 64)).astype(np.float32)
+    ref_frames = frames[20:]
+    f = fmd.FOV("c", "1", None, ref_frames.mean(0), ref_frames.var(0, ddof=1) / 20)
+    est = frames[:4].mean(0)  # independent of the reference; true MSE = 0.01 / 4
+    assert f.corrected_mse(est) == pytest.approx(0.0025, rel=0.05)
+    assert np.mean((est - f.reference) ** 2) > 0.0029  # uncorrected is biased upwards

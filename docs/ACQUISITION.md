@@ -32,8 +32,12 @@ scripts/get_fmd.sh` fetches it with the authors' download script and caches it.
   flatter every extra frame.
 - **Re-imaging = more frames.** A patch imaged with *n* frames is the mean of its first *n* pool
   frames (`fmd.Acquisition`). Light dose is counted in full-frame exposures.
-- **Splits.** FOV 19 of every configuration is the test set, FOV 20 is validation, the rest train
-  (`configs/fmd.yaml`). Confocal and two-photon train the models; wide-field is never seen.
+- **Splits.** FOVs 19 and 20 of every configuration are the test set, FOV 18 is validation, the
+  rest train (`configs/fmd.yaml`). Confocal and two-photon train the models; wide-field is never
+  seen, so all of its FOVs are test images for the "unseen microscope" condition.
+- **Noise-corrected PSNR.** The reference (25 averaged frames) still has a little noise. Its
+  per-pixel variance is estimated from its own frames and subtracted from the measured MSE,
+  which is unbiased because those frames are never acquired (`fmd.FOV.corrected_mse`).
 
 ## Protocol (planned)
 
@@ -57,6 +61,6 @@ noisier inputs than the denoiser was trained on.
 | Step | What | Status |
 |---|---|---|
 | 18 | FMD download, cache, frame split, re-imaging simulator, tests | done |
-| 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map | planned |
+| 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | built; `bash scripts/run_step19.sh` |
 | 20 | Re-imaging study: signals, gain predictor, shift conditions, figures | planned |
 | 21 | Demo app: load an image, see the "don't trust" map and where to re-image | planned |

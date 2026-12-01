@@ -213,29 +213,81 @@ class Acquisition:
         return trial.image()
 
 
+class FramePool:
+    """A FOV's acquisition frames, read on demand from the memory-mapped .npy and scaled to
+    [0, 1]. Indexing works like a (frames, H, W) float32 array: pool[3], pool[:2],
+    pool[[0, 4], 10:42, 0:32]. Nothing is held in memory, and pickling (for DataLoader workers)
+    sends only the file path; each process reopens the file itself."""
+
+    def __init__(self, path, idx, scale: float, hw: tuple[int, int]):
+        self.path, self.idx = str(path), np.asarray(idx)
+        self.scale, self.hw = float(scale), (int(hw[0]), int(hw[1]))
+        self._stack = None
+
+    def _arr(self) -> np.ndarray:
+        if self._stack is None:
+            self._stack = np.load(self.path, mmap_mode="r")[:, : self.hw[0], : self.hw[1]]
+        return self._stack
+
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        state["_stack"] = None
+        return state
+
+    @property
+    def shape(self) -> tuple[int, int, int]:
+        return (len(self.idx), *self.hw)
+
+    def __len__(self) -> int:
+        return len(self.idx)
+
+    def __getitem__(self, key) -> np.ndarray:
+        key = key if isinstance(key, tuple) else (key,)
+        out = self._arr()[(self.idx[key[0]], *key[1:])]
+        return np.asarray(out, dtype=np.float32) / self.scale
+
+
 @dataclass
 class FOV:
-    """One field of view, split into an acquisition pool and an independent reference."""
+    """One field of view, split into an acquisition pool and an independent reference.
+
+    `reference_var` is the per-pixel variance of the reference itself (sample variance of the
+    reference frames / their number). The reference frames are disjoint from anything acquired,
+    so its noise is independent of any estimate and E[(est - ref)^2] = E[(est - truth)^2] +
+    E[reference_var]: subtracting it gives an unbiased error against the unknown truth
+    (`corrected_mse`)."""
 
     config: str
     fov: str
-    pool: np.ndarray  # (F_pool, H, W) float32
+    pool: FramePool
     reference: np.ndarray  # (H, W) float32, mean of the reference frames
+    reference_var: np.ndarray  # (H, W) float32
 
     @classmethod
     def load(cls, cache, index, config, fov, n_ref: int = 25, patch: int = 32, seed: int = 0):
         stack, scale = load_stack(cache, index, config, fov)
         stack = crop_to_grid(stack, patch)
         pool_idx, ref_idx = split_frames(stack.shape[0], n_ref, f"{config}/{fov}", seed)
-        pool = np.asarray(stack[pool_idx], dtype=np.float32) / scale
-        ref = np.asarray(stack[ref_idx], dtype=np.float32).mean(0) / scale
-        return cls(config, fov, pool, ref)
+        ref_frames = np.asarray(stack[ref_idx], dtype=np.float32) / scale
+        ref = ref_frames.mean(0)
+        ref_var = ref_frames.var(0, ddof=1) / len(ref_idx)
+        path = Path(cache) / index["configs"][config][fov]["path"]
+        pool = FramePool(path, pool_idx, scale, stack.shape[1:])
+        return cls(config, fov, pool, ref, ref_var)
+
+    def corrected_mse(self, est: np.ndarray) -> float:
+        """Unbiased MSE of est against the noise-free (unknown) image; see class docstring."""
+        return float(np.mean((est - self.reference) ** 2) - np.mean(self.reference_var))
 
     def acquisition(self, patch: int = 32, start: int = 1) -> Acquisition:
         return Acquisition(self.pool, patch, start)
 
 
 # ---------------------------------------------------------------- training crops
+
+
+def psnr_from_mse(mse: float) -> float:
+    return float(10 * np.log10(1.0 / max(mse, 1e-12)))
 
 
 def count_input(counts_px: np.ndarray) -> np.ndarray:

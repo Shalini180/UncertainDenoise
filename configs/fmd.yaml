@@ -5,7 +5,31 @@ fmd:
   n_ref: 25                 # frames averaged into the independent reference, never acquired
   patch: 32                 # re-imaging decisions are made per 32x32 patch
   seed: 0                   # fixes each FOV's pool/reference split
-  test_fovs: ["19"]         # held-out field of view in every configuration
-  val_fovs: ["20"]          # model selection
+  test_fovs: ["19", "20"]   # held-out fields of view in every configuration
+  val_fovs: ["18"]          # validation curves
   train_configs: ["Confocal_*", "TwoPhoton_*"]   # microscope types seen in training
   shift_configs: ["WideField_*"]                 # a microscope type never seen in training
+
+# Step 19: denoiser with learned variance; input = frame mean + 1/sqrt(frames) map
+fmd_model: {depth: 10, width: 48, detach_var: true}
+fmd_train:
+  seed: 0
+  device: auto
+  count_range: [1, 16]      # frames per patch shown in training (log-uniform); edge model: [2, 16]
+  crop: 96
+  batch: 16
+  iters: 6000
+  lr: 1.0e-3
+  lr_min: 1.0e-6
+  loss: mse+nll
+  grad_clip: 1.0
+  val_every: 1000
+  val_counts: [1, 2, 4]
+  num_workers: 2
+fmd_eval:
+  device: auto
+  counts: [1, 2, 4, 8, 16]  # uniform imaging: every patch gets this many frames
+  nlm: true                 # classical baseline (non-local means, blind noise estimate)
+  models:
+    main: runs_fmd/main/final.pt   # trained on 1-16 frames
+    edge: runs_fmd/edge/final.pt   # trained on 2-16 frames: single-frame images are beyond its edge

@@ -26,7 +26,8 @@ choose among classical filters. This project asks the question the paper left op
 
 **Part 2 (in progress): where to spend the light.** The same question on real fluorescence
 microscopy, where the extra resource is re-imaging a region (more light) rather than a bigger
-network. Plan and status: [docs/ACQUISITION.md](docs/ACQUISITION.md); data: `bash scripts/get_fmd.sh`.
+network. Plan and status: [docs/ACQUISITION.md](docs/ACQUISITION.md); data: `bash scripts/get_fmd.sh`;
+microscopy denoisers and their evaluation: `bash scripts/run_step19.sh` (-> `results_fmd/`).
 
 ## What is compared
 
@@ -125,7 +126,7 @@ configs/   base.yaml (data, training, evaluation), light.yaml, heavy.yaml, smoke
 docs/      RESULTS.md, ACQUISITION.md (Part 2 plan), CAPTURE.md (phone burst protocol), figures/
 scripts/   get_data.sh, get_polyu.sh, train.py, fit_handcrafted.py, evaluate.py, train_router.py,
            make_phone_pairs.py, make_sidd_pairs.py, make_polyu_pairs.py, compare_runs.py,
-           get_fmd.sh, prepare_fmd.py,
+           get_fmd.sh, prepare_fmd.py, train_fmd.py, evaluate_fmd.py, run_step19.sh,
            run_all.sh, reevaluate.sh, run_router.sh, run_wide.sh, run_step16.sh, smoke_test.sh
 src/udenoise/
   data.py           images, patches, reproducible noise, real pairs
@@ -140,6 +141,8 @@ src/udenoise/
   evaluate.py       the full study      figures.py  all figures
   realnoise.py      phone bursts, SIDD and PolyU -> clean/noisy pairs
   fmd.py            FMD microscopy frames, independent references, re-imaging simulator (Part 2)
+  fmd_train.py      microscopy denoiser: frame mean + frames-per-pixel map in, learned variance out
+  fmd_eval.py       denoising and uncertainty on held-out and never-seen microscopes
 tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
 ```
 

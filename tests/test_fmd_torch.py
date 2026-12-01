@@ -1,0 +1,74 @@
+"""Part 2 torch pieces: two-channel denoiser and a tiny end-to-end FMD train + evaluate run."""
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from test_fmd import fake_fmd  # noqa: E402, F401  (fixture)
+from udenoise import fmd  # noqa: E402
+from udenoise.models import DnCNNU, load_model, save_model  # noqa: E402
+
+
+def test_two_channel_model_and_old_checkpoints(tmp_path):
+    m = DnCNNU(depth=4, width=8, in_channels=2).eval()
+    x = torch.rand(2, 2, 32, 32)
+    mean, logvar = m(x)
+    assert mean.shape == logvar.shape == (2, 1, 32, 32)
+    save_model(m, tmp_path / "m.pt")
+    assert torch.allclose(load_model(tmp_path / "m.pt")(x)[0], mean, atol=1e-6)
+    old = DnCNNU(depth=4, width=8)
+    ckpt = {"state_dict": old.state_dict(), "hparams": {k: v for k, v in old.hparams.items()
+                                                        if k != "in_channels"}}
+    torch.save(ckpt, tmp_path / "old.pt")  # checkpoints from before Part 2 have no in_channels
+    assert load_model(tmp_path / "old.pt").hparams["in_channels"] == 1
+    with pytest.raises(ValueError):
+        DnCNNU(channels=2, in_channels=1)
+
+
+def test_fmd_train_and_evaluate_end_to_end(fake_fmd, tmp_path):
+    from udenoise.fmd_eval import evaluate_fmd
+    from udenoise.fmd_train import FMDCrops, load_fovs, split_pairs, train_fmd
+
+    fmd.build_cache(fake_fmd, tmp_path / "cache")
+    cfg = {
+        "fmd": {
+            "cache": str(tmp_path / "cache"),
+            "n_ref": 4,
+            "patch": 16,
+            "seed": 0,
+            "test_fovs": ["19"],
+            "val_fovs": ["2"],
+            "train_configs": ["Confocal_*", "TwoPhoton_*"],
+            "shift_configs": ["WideField_*"],
+        },
+        "fmd_model": {"depth": 3, "width": 8},
+        "fmd_train": {
+            "seed": 0,
+            "device": "cpu",
+            "count_range": [1, 4],
+            "crop": 32,
+            "batch": 2,
+            "iters": 3,
+            "lr": 1e-3,
+            "loss": "mse+nll",
+            "val_every": 3,
+            "val_counts": [1, 2],
+            "num_workers": 0,
+        },
+        "fmd_eval": {"device": "cpu", "counts": [1, 2, 99], "nlm": False, "models": {}},
+    }
+    assert split_pairs(cfg["fmd"], "train") == [("Confocal_FISH", "1"), ("TwoPhoton_MICE", "1")]
+    assert len(split_pairs(cfg["fmd"], "shift")) == 3
+    x, y = FMDCrops(load_fovs(cfg["fmd"], [("Confocal_FISH", "1")]), 32, 16, (1, 4), 1)[0]
+    assert x.shape == (2, 32, 32) and y.shape == (1, 32, 32)
+    summary = train_fmd(cfg, tmp_path / "runs" / "main")
+    assert np.isfinite(summary["best_val_psnr_n1"])
+    res = evaluate_fmd(cfg, tmp_path / "res", {"main": str(tmp_path / "runs/main/final.pt")})
+    d = res["denoising"]
+    assert set(d["cond"]) == {"seen", "unseen"} and set(d["frames"]) == {1, 2}  # 99 > pool: skipped
+    assert set(d["method"]) == {"noisy", "main"} and np.isfinite(d["psnr"]).all()
+    u = res["uncertainty"]
+    assert set(u["source"]) == {"learned_variance", "U1"}
+    for f in ("denoising.csv", "uncertainty.csv", "denoising_per_fov.csv", "meta.json"):
+        assert (tmp_path / "res" / f).exists()
