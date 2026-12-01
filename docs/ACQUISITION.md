@@ -56,11 +56,81 @@ network); brightness (Ye et al.'s baseline); random; and an oracle that knows th
 **Conditions:** microscopes seen in training (test FOVs); the unseen wide-field microscope; and
 noisier inputs than the denoiser was trained on.
 
+## Step 19 results: the microscopy denoisers
+
+Both CNNs (178,610 parameters, about 20 minutes each on the Mac) were trained on confocal and
+two-photon images. PSNR is noise-corrected (dB). Every image is imaged uniformly here: all
+patches get the same number of frames.
+
+**Held-out fields of view, microscopes seen in training (18 images)**
+
+| Method | 1 frame | 2 frames | 4 frames | 8 frames | 16 frames |
+|---|---|---|---|---|---|
+| Frame average (no denoising) | 28.05 | 30.82 | 33.66 | 36.58 | 39.79 |
+| Non-local means | 31.45 | 33.70 | 36.07 | 38.58 | 41.57 |
+| CNN, trained on 1–16 frames | 35.54 | 37.04 | 38.82 | 40.93 | 43.49 |
+| CNN, trained on 2–16 frames | 35.16 | 36.99 | 38.77 | 40.89 | 43.47 |
+
+**Wide-field microscope, never seen in training (60 images)**
+
+| Method | 1 frame | 2 frames | 4 frames | 8 frames | 16 frames |
+|---|---|---|---|---|---|
+| Frame average (no denoising) | 25.31 | 28.24 | 31.15 | 34.09 | 37.26 |
+| Non-local means | 25.67 | 28.61 | 31.54 | 34.55 | 37.90 |
+| CNN, trained on 1–16 frames | 28.08 | 30.59 | 33.20 | 36.08 | 39.61 |
+| CNN, trained on 2–16 frames | 29.05 | 30.68 | 33.35 | 36.33 | 39.77 |
+
+- **Denoising is worth a lot of light on familiar microscopes.** One denoised frame (35.5 dB)
+  beats averaging 4 frames without denoising (33.7 dB) and approaches 8 (36.6 dB). The CNN is
+  4 dB ahead of non-local means at one frame.
+- **On the unseen wide-field microscope the advantage shrinks** to about 2.8 dB at one frame,
+  and non-local means barely helps at all.
+- The "edge" CNN, which never saw single-frame images, loses only 0.4 dB on them. (On the
+  unseen microscope it is even 1 dB better than the main CNN at one frame. With one training run
+  per model, this is not interpreted.)
+
+**Does the uncertainty find the real errors?** Patch-level Spearman correlation with the true
+error (1 = perfect ranking); ENCE in brackets (calibration, lower is better).
+
+Seen microscopes
+
+| Signal | 1 fr. | 2 fr. | 4 fr. | 8 fr. | 16 fr. |
+|---|---|---|---|---|---|
+| Learned variance, main CNN | 0.95 (0.21) | 0.94 (0.21) | 0.94 (0.17) | 0.91 (0.21) | 0.91 (0.26) |
+| U1 (paper), main CNN's errors | 0.93 | 0.94 | 0.94 | 0.94 | 0.94 |
+| Learned variance, edge CNN | 0.88 (3.06) | 0.94 (0.17) | 0.95 (0.15) | 0.95 (0.12) | 0.95 (0.24) |
+| U1 (paper), edge CNN's errors | 0.92 | 0.94 | 0.94 | 0.94 | 0.94 |
+
+Unseen wide-field microscope
+
+| Signal | 1 fr. | 2 fr. | 4 fr. | 8 fr. | 16 fr. |
+|---|---|---|---|---|---|
+| Learned variance, main CNN | 0.63 (0.90) | 0.70 (0.83) | 0.75 (0.71) | 0.76 (0.55) | 0.79 (0.47) |
+| U1 (paper), main CNN's errors | 0.74 | 0.75 | 0.75 | 0.77 | 0.78 |
+| Learned variance, edge CNN | 0.74 (2.03) | 0.76 (0.86) | 0.75 (0.81) | 0.47 (0.56) | 0.64 (0.55) |
+| U1 (paper), edge CNN's errors | 0.84 | 0.78 | 0.77 | 0.78 | 0.78 |
+
+- **On familiar microscopes both signals rank errors almost perfectly** (0.91–0.95). Microscopy
+  noise grows with brightness, so where the image is bright the error is large, and even the
+  simple U1 sees that.
+- **Beyond its training range, the uncertainty breaks before the image does.** On single-frame
+  images the edge CNN's denoising drops only 0.4 dB, but its uncertainty becomes badly
+  miscalibrated (ENCE 3.06 against 0.21 for the main CNN; NLL +5.2 against −3.1) and ranks
+  errors less well (0.88). One frame further in, at 2 frames, it is fine again. This is Part 1's
+  training-edge finding, now on real microscope noise.
+- **On the unseen microscope the paper's U1 is the more reliable signal at low light**
+  (0.74–0.84 against 0.63–0.74 for the learned variance at 1 frame), and the learned variance is
+  miscalibrated (ENCE 0.47–2.03). This matches the PolyU camera result in Part 1.
+- Unexplained: the edge CNN's learned variance ranks unseen-microscope errors poorly at 8 frames
+  (0.47) but not at 4 or 16. One training run per model; not interpreted.
+
+Step 20 asks what this means for the decision that matters: **where to spend the light.**
+
 ## Steps
 
 | Step | What | Status |
 |---|---|---|
 | 18 | FMD download, cache, frame split, re-imaging simulator, tests | done |
-| 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | built; `bash scripts/run_step19.sh` |
+| 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | done (results above) |
 | 20 | Re-imaging study: signals, gain predictor, shift conditions, figures | planned |
 | 21 | Demo app: load an image, see the "don't trust" map and where to re-image | planned |
