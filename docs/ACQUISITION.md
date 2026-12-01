@@ -39,15 +39,18 @@ scripts/get_fmd.sh` fetches it with the authors' download script and caches it.
   per-pixel variance is estimated from its own frames and subtracted from the measured MSE,
   which is unbiased because those frames are never acquired (`fmd.FOV.corrected_mse`).
 
-## Protocol (planned)
+## Protocol
 
 1. Image every patch once (1 frame; dose 1).
 2. Denoise. Each signal scores every patch. Re-image the top 25% with one more frame.
 3. Repeat to a dose of about 4, and compare with imaging everything uniformly (2, 3, 4 frames).
 
-**Signals compared:** the denoiser's learned variance; a small network trained to predict the
-*gain* (error reduction) of one more frame; the paper's handcrafted U1 (local variance, no
-network); brightness (Ye et al.'s baseline); random; and an oracle that knows the true gain.
+**Signals compared:** the denoiser's learned variance; **expected reduction**, the learned
+variance divided by (frames + 1), which is what one more frame removes if the remaining error
+shrinks like 1/frames (free, and it accounts for light already spent); a small network trained
+to predict the *gain* (error reduction) of one more frame; the paper's handcrafted U1 (local
+variance, no network); brightness (Ye et al.'s baseline); random; and an oracle that knows the
+true gain.
 
 **Measured:** quality (PSNR, SSIM) against light dose; the dose needed to match uniform
 4-frame quality (the light saving); selectivity of each round's choice (0 = random,
@@ -132,5 +135,5 @@ Step 20 asks what this means for the decision that matters: **where to spend the
 |---|---|---|
 | 18 | FMD download, cache, frame split, re-imaging simulator, tests | done |
 | 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | done (results above) |
-| 20 | Re-imaging study: signals, gain predictor, shift conditions, figures | planned |
+| 20 | Re-imaging study: 7 signals (incl. a gain network and the free "expected reduction"), 12 rounds, familiar / unseen / beyond-range conditions, bootstrap intervals, figures | built; `bash scripts/run_step20.sh` |
 | 21 | Demo app: load an image, see the "don't trust" map and where to re-image | planned |

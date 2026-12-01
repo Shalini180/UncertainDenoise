@@ -72,3 +72,50 @@ def test_fmd_train_and_evaluate_end_to_end(fake_fmd, tmp_path):
     assert set(u["source"]) == {"learned_variance", "U1"}
     for f in ("denoising.csv", "uncertainty.csv", "denoising_per_fov.csv", "meta.json"):
         assert (tmp_path / "res" / f).exists()
+
+
+def test_acquisition_study_end_to_end(fake_fmd, tmp_path):
+    import pandas as pd
+
+    from udenoise.figures import acquisition_figures
+    from udenoise.fmd_acq import run_study, train_gain_net
+    from udenoise.fmd_train import train_fmd
+
+    fmd.build_cache(fake_fmd, tmp_path / "cache")
+    main = str(tmp_path / "runs" / "main" / "final.pt")
+    cfg = {
+        "fmd": {"cache": str(tmp_path / "cache"), "n_ref": 4, "patch": 16, "seed": 0,
+                "test_fovs": ["19"], "val_fovs": ["2"],
+                "train_configs": ["Confocal_*", "TwoPhoton_*"], "shift_configs": ["WideField_*"]},
+        "fmd_model": {"depth": 3, "width": 8},
+        "fmd_train": {"seed": 0, "device": "cpu", "count_range": [1, 4], "crop": 32, "batch": 2,
+                      "iters": 2, "lr": 1e-3, "loss": "mse+nll", "val_every": 2,
+                      "val_counts": [1], "num_workers": 0},
+        "fmd_eval": {"models": {"main": main, "edge": main}},
+        "fmd_gain": {"denoiser": main, "device": "cpu", "crop": 32, "batch": 2, "iters": 2,
+                     "lr": 1e-3, "count_range": [1, 4], "val_every": 2},
+        "fmd_acq": {"device": "cpu", "rounds": 2, "frac": 0.25, "uniform_counts": [1, 2, 4],
+                    "n_boot": 10,
+                    "signals": ["learned_variance", "expected_reduction", "U1", "intensity",
+                                "gain_net", "random", "oracle"],
+                    "gain_net": str(tmp_path / "runs" / "gain" / "best.pt"),
+                    "gain_net_for": "main",
+                    "conditions": [{"name": "seen", "split": "test", "model": "main"},
+                                   {"name": "unseen", "split": "shift", "model": "main",
+                                    "max_fovs": 2},
+                                   {"name": "seen_edge", "split": "test", "model": "edge"}]},
+    }
+    train_fmd(cfg, tmp_path / "runs" / "main")
+    train_gain_net(cfg, tmp_path / "runs" / "gain")
+    res = run_study(cfg, tmp_path / "res")
+    c, s = res["curves"], res["summary"]
+    assert set(c["cond"]) == {"seen", "unseen", "seen_edge"}
+    assert "gain_net" not in set(c[c["cond"] == "seen_edge"]["signal"])  # trained for "main"
+    assert len(c[(c["cond"] == "unseen")].groupby(["config", "fov"])) == 2
+    end = c[c["round"] == 2]
+    assert np.allclose(end["dose"], 1.5)  # 16 patches, 4 re-imaged per round, 2 rounds
+    orc = s.set_index(["cond", "signal"]).loc[("seen", "oracle")]
+    assert orc["selectivity"] == pytest.approx(1.0)
+    assert len(s) == 7 + 7 + 6 and pd.notna(s["psnr_end"]).all()
+    for f in acquisition_figures(tmp_path / "res"):
+        assert f.stat().st_size > 10_000

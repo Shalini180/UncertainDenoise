@@ -126,3 +126,27 @@ def test_corrected_mse_removes_reference_noise():
     est = frames[:4].mean(0)  # independent of the reference; true MSE = 0.01 / 4
     assert f.corrected_mse(est) == pytest.approx(0.0025, rel=0.05)
     assert np.mean((est - f.reference) ** 2) > 0.0029  # uncorrected is biased upwards
+
+
+def test_nested_crop_adds_exactly_one_frame(fake_fmd, tmp_path):
+    index = fmd.build_cache(fake_fmd, tmp_path / "cache")
+    f = fmd.FOV.load(tmp_path / "cache", index, "Confocal_FISH", "1", n_ref=4, patch=16)
+    rng = np.random.default_rng(3)
+    for _ in range(10):
+        img, c, nxt, c2, ref = fmd.nested_crop(f, 32, 16, (1, 8), rng)
+        assert img.shape == nxt.shape == ref.shape == (32, 32)
+        assert np.array_equal(c2, np.minimum(c + 1, 8))
+        grew = c2 > c
+        # nested: next = (n * img + new frame) / (n + 1), so the new frame lies in [0, 1]
+        new = (nxt * c2 - img * c)[grew]
+        assert new.min() >= -1e-4 and new.max() <= 1 + 1e-4
+        assert np.allclose(nxt[~grew], img[~grew])
+
+
+def test_top_k_and_selectivity():
+    s = np.array([[0.1, 0.9], [0.5, 0.7]])
+    elig = np.array([[True, False], [True, True]])
+    assert np.array_equal(fmd.top_k_mask(s, elig, 2), [[False, False], [True, True]])
+    assert fmd.top_k_mask(s, elig, 9).sum() == 3
+    assert fmd.selectivity(0.5, 0.5, 1.0) == 0.0 and fmd.selectivity(1.0, 0.5, 1.0) == 1.0
+    assert np.isnan(fmd.selectivity(1.0, 0.5, 0.5))

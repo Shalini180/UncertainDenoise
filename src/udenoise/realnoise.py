@@ -166,7 +166,8 @@ def polyu_dataset(polyu_root: str | Path, out_dir: str | Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
     n = 0
     for noisy_f in sorted(crops_dir.rglob("*")):
-        if noisy_f.suffix.lower() not in (".jpg", ".jpeg", ".png") or "real" not in noisy_f.stem.lower():
+        is_image = noisy_f.suffix.lower() in (".jpg", ".jpeg", ".png")
+        if not is_image or "real" not in noisy_f.stem.lower():
             continue
         ref = _polyu_partner(noisy_f)
         if ref is None:

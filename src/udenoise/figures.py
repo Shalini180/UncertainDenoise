@@ -443,3 +443,127 @@ def make_all(results: Path, runs: Path | None = None) -> list[Path]:
             training_figure(dirs, figs / "training.png")
             made.append(figs / "training.png")
     return made
+
+
+# ---------------------------------------------------------------- Part 2: where to spend the light
+
+ACQ_COLORS = {
+    "learned_variance": "#257de0",
+    "expected_reduction": "#00b894",
+    "U1": "#ee7fac",
+    "intensity": "#f2a600",
+    "gain_net": "#6a4ce2",
+    "random": "#9a9a9a",
+    "oracle": "#191919",
+}
+ACQ_LABELS = {
+    "learned_variance": "Learned variance",
+    "expected_reduction": "Expected reduction (variance / (frames+1))",
+    "U1": "U1, handcrafted (paper)",
+    "intensity": "Brightness (Ye et al. baseline)",
+    "gain_net": "Gain network (learned)",
+    "random": "Random",
+    "oracle": "Oracle (true gain)",
+}
+COND_TITLES = {
+    "seen": "Familiar microscopes",
+    "unseen": "Unseen wide-field microscope",
+    "seen_edge": "Familiar, 1 frame beyond training",
+}
+
+
+def acquisition_figure(curves: pd.DataFrame, uniform: pd.DataFrame, path: Path) -> None:
+    """PSNR gain over imaging every patch uniformly at the same light dose, per round."""
+    conds = list(dict.fromkeys(curves["cond"]))
+    fig, axes = plt.subplots(1, len(conds), figsize=(4.6 * len(conds), 3.8), squeeze=False)
+    for ax, cond in zip(axes[0], conds, strict=True):
+        c, u = curves[curves["cond"] == cond], uniform[uniform["cond"] == cond]
+        diffs = []
+        for (config, fov), h in c.groupby(["config", "fov"]):
+            uf = u[(u["config"] == config) & (u["fov"] == fov)].sort_values("dose")
+            ref = np.interp(np.log(h["dose"]), np.log(uf["dose"]), uf["psnr"])
+            diffs.append(h.assign(gain=h["psnr"].to_numpy() - ref))
+        d = pd.concat(diffs).groupby(["signal", "round"])[["dose", "gain"]].mean().reset_index()
+        for sig in ACQ_COLORS:
+            g = d[d["signal"] == sig].sort_values("round")
+            if len(g):
+                ls = "--" if sig in ("random", "oracle") else "-"
+                ax.plot(g["dose"], g["gain"], ls, color=ACQ_COLORS[sig], linewidth=2,
+                        label=ACQ_LABELS[sig])
+        ax.axhline(0, color=TEXT2, linewidth=1)
+        _style(ax, COND_TITLES.get(cond, cond))
+        ax.set_xlabel("light dose (frames per pixel, on average)", fontsize=8.5, color=TEXT2)
+        ax.set_ylabel("PSNR vs uniform imaging (dB)", fontsize=8.5, color=TEXT2)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=8, frameon=False)
+    fig.suptitle("Re-imaging the chosen 25% of patches each round, vs. spreading the light evenly",
+                 x=0.01, ha="left", fontsize=11, color=TEXT)
+    fig.tight_layout(rect=(0, 0.13, 1, 1))
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+def selectivity_figure(summary: pd.DataFrame, path: Path) -> None:
+    """Selectivity per signal and condition with 95% bootstrap intervals (0 random, 1 oracle)."""
+    conds = list(dict.fromkeys(summary["cond"]))
+    sigs = [s for s in ACQ_COLORS if s not in ("random", "oracle") and s in set(summary["signal"])]
+    fig, axes = plt.subplots(1, len(conds), figsize=(4.0 * len(conds), 3.2), squeeze=False,
+                             sharey=True)
+    for ax, cond in zip(axes[0], conds, strict=True):
+        s = summary[summary["cond"] == cond].set_index("signal")
+        for i, sig in enumerate(sigs):
+            if sig not in s.index:
+                continue
+            r = s.loc[sig]
+            sel = r["selectivity"]
+            err = [[sel - r["selectivity_ci_lo"]], [r["selectivity_ci_hi"] - sel]]
+            ax.barh(i, r["selectivity"], color=ACQ_COLORS[sig], height=0.6)
+            ax.errorbar(r["selectivity"], i, xerr=err, color=TEXT, capsize=3, linewidth=1)
+        ax.set_yticks(range(len(sigs)), [ACQ_LABELS[s].split(" (")[0] for s in sigs], fontsize=8.5)
+        ax.invert_yaxis()
+        ax.axvline(0, color=TEXT2, linewidth=1)
+        ax.axvline(1, color=TEXT2, linewidth=1, linestyle="--")
+        _style(ax, COND_TITLES.get(cond, cond))
+        ax.set_xlabel("selectivity (0 = random, 1 = oracle)", fontsize=8.5, color=TEXT2)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+def light_map_figure(examples: Path, cond: str, path: Path) -> None:
+    """Where each signal spent its light on one field of view: frames per patch at the end."""
+    d = np.load(examples)
+    sigs = [s for s in ("oracle", "expected_reduction", "learned_variance", "gain_net", "U1",
+                        "intensity", "random") if f"{cond}__{s}" in d]
+    ref = d[f"{cond}__reference"]
+    vmax = max(int(d[f"{cond}__{s}"].max()) for s in sigs)
+    fig, axes = plt.subplots(1, len(sigs) + 1, figsize=(2.3 * (len(sigs) + 1), 2.8))
+    axes[0].imshow(ref, cmap="gray", vmin=0, vmax=np.percentile(ref, 99.5))
+    axes[0].set_title("Reference", fontsize=9)
+    for ax, sig in zip(axes[1:], sigs, strict=True):
+        im = ax.imshow(d[f"{cond}__{sig}"], cmap=SEQ, vmin=1, vmax=vmax)
+        ax.set_title(ACQ_LABELS[sig].split(" (")[0], fontsize=9)
+    for ax in axes:
+        ax.axis("off")
+    fig.subplots_adjust(left=0.01, right=0.95, top=0.82, bottom=0.02, wspace=0.06)
+    cb = fig.colorbar(im, cax=fig.add_axes((0.96, 0.12, 0.008, 0.62)))
+    cb.set_label("frames", fontsize=8)
+    fig.suptitle(f"Where the light went: {d[f'{cond}__name']}", x=0.01, ha="left", fontsize=10)
+    fig.savefig(path, dpi=170)
+    plt.close(fig)
+
+
+def acquisition_figures(results: Path) -> list[Path]:
+    figs = results / "figures"
+    figs.mkdir(parents=True, exist_ok=True)
+    curves = pd.read_csv(results / "curves.csv")
+    uniform = pd.read_csv(results / "uniform.csv")
+    summary = pd.read_csv(results / "summary.csv")
+    made = [figs / "acquisition.png", figs / "selectivity.png"]
+    acquisition_figure(curves, uniform, made[0])
+    selectivity_figure(summary, made[1])
+    for cond in dict.fromkeys(curves["cond"]):
+        p = figs / f"light_map_{cond}.png"
+        light_map_figure(results / "examples.npz", cond, p)
+        made.append(p)
+    return made

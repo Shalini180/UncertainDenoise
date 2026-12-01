@@ -328,3 +328,60 @@ def training_crop(
             img[out] = fov.pool[idx, ys, xs].mean(0)
     ref = fov.reference[y : y + size, x : x + size]
     return img, patch_to_pixels(counts, patch).astype(np.float32), ref
+
+
+def nested_crop(
+    fov: FOV,
+    size: int,
+    patch: int,
+    count_range: tuple[int, int],
+    rng: np.random.Generator,
+    p_uniform: float = 0.5,
+):
+    """Like training_crop, but also returns the same crop after one more frame in every patch
+    (nested: the extra frame is added to the frames already used). For learning the gain of
+    re-imaging. Returns (img_n, counts_n, img_next, counts_next, reference); patches already at
+    the pool size do not change."""
+    lo, hi = count_range
+    f, h, w = fov.pool.shape
+    hi = min(hi, f)
+    y = int(rng.integers(0, (h - size) // patch + 1)) * patch
+    x = int(rng.integers(0, (w - size) // patch + 1)) * patch
+    g = size // patch
+
+    def draw(shape):
+        return np.floor(np.exp(rng.uniform(np.log(lo), np.log(hi + 1), shape))).clip(lo, hi)
+
+    uniform = rng.random() < p_uniform
+    counts = (np.full((g, g), draw(())) if uniform else draw((g, g))).astype(int)
+    counts_next = np.minimum(counts + 1, f)
+    img = np.empty((size, size), np.float32)
+    img_next = np.empty((size, size), np.float32)
+    for i in range(g):
+        for j in range(g):
+            order = rng.permutation(f)[: counts_next[i, j]]
+            ys = slice(y + i * patch, y + (i + 1) * patch)
+            xs = slice(x + j * patch, x + (j + 1) * patch)
+            frames = fov.pool[order, ys, xs]
+            out = (slice(i * patch, (i + 1) * patch), slice(j * patch, (j + 1) * patch))
+            img[out] = frames[: counts[i, j]].mean(0)
+            img_next[out] = frames.mean(0)
+    ref = fov.reference[y : y + size, x : x + size]
+    px = (patch_to_pixels(counts, patch), patch_to_pixels(counts_next, patch))
+    return img, px[0].astype(np.float32), img_next, px[1].astype(np.float32), ref
+
+
+def top_k_mask(scores: np.ndarray, eligible: np.ndarray, k: int) -> np.ndarray:
+    """Boolean mask of the k highest-scoring eligible patches (ties broken by position)."""
+    s = np.where(eligible, scores, -np.inf).ravel()
+    k = min(k, int(eligible.sum()))
+    mask = np.zeros(s.size, bool)
+    if k > 0:
+        mask[np.argsort(-s, kind="stable")[:k]] = True
+    return mask.reshape(scores.shape)
+
+
+def selectivity(chosen: float, random_expected: float, oracle: float) -> float:
+    """0 = no better than random, 1 = as good as the oracle (nan if the oracle has no edge)."""
+    d = oracle - random_expected
+    return float((chosen - random_expected) / d) if abs(d) > 1e-15 else float("nan")
