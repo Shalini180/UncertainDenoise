@@ -42,7 +42,8 @@ cfg = load_config(str(Path(sys.argv[3]) / "configs/base.yaml"), overrides=[
     f"data.test_sets=[{{name: BSD68, kind: synthetic, dir: {root}/Test, sigmas: [25, 70]}}]",
     "eval.light_models=[runs/light_s0.pt, runs/light_s1.pt, runs/light_s2.pt]",
     f"eval.combiner={out}/hc/combiner.pkl", "eval.n_boot=10",
-    f"eval.extra_combiners={{handcrafted_wide: {out}/hc/combiner.pkl}}"])
+    f"eval.extra_combiners={{handcrafted_wide: {out}/hc/combiner.pkl}}",
+    "eval.routers={}"])  # real router checkpoints may exist in runs/; they need real torch models
 fit(cfg, out / "hc", sigmas=(25,))
 evaluate(cfg, out / "results")
 make_all(out / "results")
@@ -50,7 +51,7 @@ make_all(out / "results")
 
 
 def test_evaluation_pipeline(smoke_root, tmp_path):
-    env = {"PYTHONPATH": str(PROJ / "src"), "PATH": "", "MPLBACKEND": "Agg"}
+    env = {"PYTHONPATH": str(PROJ / "src"), "PATH": "", "MPLBACKEND": "Agg", "LOKY_MAX_CPU_COUNT": "1"}
     r = subprocess.run(
         [sys.executable, "-c", SCRIPT, str(smoke_root), str(tmp_path), str(PROJ)],
         capture_output=True,
