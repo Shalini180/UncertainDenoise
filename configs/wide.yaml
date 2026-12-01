@@ -1,0 +1,20 @@
+# Step 16: EVERYTHING trained on sigma in [0, 75]: denoisers, handcrafted combiner (validation
+# sigma up to 70) and gain routers. Runs in runs_wide/, results in results_wide/.
+# sigma 90 remains unseen for every model, so it is the out-of-range test for this run.
+train: {sigma_range: [0, 75]}
+router: {sigma_range: [0, 75]}
+eval:
+  light_models:
+    - runs_wide/light_s0/final.pt
+    - runs_wide/light_s1/final.pt
+    - runs_wide/light_s2/final.pt
+    - runs_wide/light_s3/final.pt
+    - runs_wide/light_s4/final.pt
+  heavy_model: runs_wide/heavy/final.pt
+  combiner: runs_wide/handcrafted/combiner.pkl
+  routers:
+    gain_router: runs_wide/router/best.pt
+    gain_router_nounc: runs_wide/router_nounc/best.pt
+    gain_router_nounc_wide: null      # the Step 14 diagnostic does not apply here
+  extra_combiners:
+    handcrafted_wide: null

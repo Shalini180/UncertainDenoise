@@ -5,8 +5,10 @@ __pycache__/
 .ruff_cache/
 data/
 runs/
+runs_wide/
 results/
 ref_dncnn/
+ref_polyu/
 *.pt
 .DS_Store
 data_smoke/

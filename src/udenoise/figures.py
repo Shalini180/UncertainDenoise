@@ -118,6 +118,7 @@ PREFERRED = [
     ("BSD68", "sigma25"),
     ("BSD68", "sigma50"),
     ("BSD68", "sigma70"),
+    ("PolyU", "real"),
     ("Phone", "real"),
     ("SIDD", "real"),
 ]

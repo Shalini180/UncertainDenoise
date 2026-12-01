@@ -4,8 +4,9 @@ data:
   n_val: 32                       # held-out Train400 images: validation + fitting the handcrafted combiner
   split_seed: 0
   test_sets:                      # never used for training or tuning
-    - {name: Set12, kind: synthetic, dir: data/Set12, sigmas: [15, 25, 50, 70]}
-    - {name: BSD68, kind: synthetic, dir: data/BSD68, sigmas: [15, 25, 50, 70]}
+    - {name: Set12, kind: synthetic, dir: data/Set12, sigmas: [15, 25, 50, 70, 90]}
+    - {name: BSD68, kind: synthetic, dir: data/BSD68, sigmas: [15, 25, 50, 70, 90]}
+    - {name: PolyU, kind: real, dir: data/polyu_pairs}   # real camera noise (scripts/get_polyu.sh)
     - {name: Phone, kind: real, dir: data/phone_pairs}   # your own bursts (scripts/make_phone_pairs.py)
     - {name: SIDD, kind: real, dir: data/sidd_pairs}     # optional (scripts/make_sidd_pairs.py)
 

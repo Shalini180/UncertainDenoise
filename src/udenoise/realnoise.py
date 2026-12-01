@@ -140,3 +140,42 @@ def sidd_dataset(
             n += 1
     print(f"wrote {n} SIDD pairs -> {out}")
     return n
+
+
+def _polyu_partner(noisy: Path) -> Path | None:
+    """PolyU names noisy crops '*Real.JPG' and references '*mean.JPG' (case varies)."""
+    stem = noisy.stem
+    i = stem.lower().rfind("real")
+    if i < 0:
+        return None
+    for word in ("mean", "Mean", "MEAN"):
+        for ext in (noisy.suffix, noisy.suffix.lower(), noisy.suffix.upper()):
+            cand = noisy.with_name(stem[:i] + word + stem[i + 4 :] + ext)
+            if cand.exists():
+                return cand
+    return None
+
+
+def polyu_dataset(polyu_root: str | Path, out_dir: str | Path) -> int:
+    """PolyU real-noise benchmark (Xu et al., arXiv:1804.02603): the 512x512 crops in
+    CroppedImages/, noisy '*Real' paired with the '*mean' reference (average of many shots of the
+    same static scene). Converted to grayscale 16-bit PNG pairs."""
+    root = Path(polyu_root)
+    crops_dir = next((p for p in root.rglob("CroppedImages") if p.is_dir()), root)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for noisy_f in sorted(crops_dir.rglob("*")):
+        if noisy_f.suffix.lower() not in (".jpg", ".jpeg", ".png") or "real" not in noisy_f.stem.lower():
+            continue
+        ref = _polyu_partner(noisy_f)
+        if ref is None:
+            print(f"no reference for {noisy_f.name}, skipped")
+            continue
+        i = noisy_f.stem.lower().rfind("real")
+        name = noisy_f.stem[:i].rstrip("_-") or noisy_f.stem
+        save_gray16(_open_any(noisy_f), out / f"{name}_noisy.png")
+        save_gray16(_open_any(ref), out / f"{name}_clean.png")
+        n += 1
+    print(f"wrote {n} PolyU pairs -> {out}")
+    return n

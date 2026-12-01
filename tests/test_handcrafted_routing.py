@@ -75,3 +75,22 @@ def test_combiner_std_is_calibrated_for_gaussian_errors():
     assert np.median(std / sigma) == pytest.approx(1.0, abs=0.1)
     e = rng.standard_normal(sigma.shape) * sigma
     assert metrics.calibration_bins(std, e)["ence"] < 0.15
+
+
+def test_polyu_pairing(tmp_path):
+    from PIL import Image
+
+    from udenoise.data import real_test_pairs
+    from udenoise.realnoise import polyu_dataset
+
+    d = tmp_path / "PolyU" / "CroppedImages"
+    d.mkdir(parents=True)
+    for name in ("Canon5D2_bag_Real", "Nikon800_door_real"):
+        Image.new("RGB", (32, 32), (90, 90, 90)).save(d / f"{name}.JPG")
+        ref = name[: name.lower().rfind("real")] + "mean"
+        Image.new("RGB", (32, 32), (100, 100, 100)).save(d / f"{ref}.JPG")
+    Image.new("RGB", (32, 32)).save(d / "orphan_Real.JPG")
+    assert polyu_dataset(tmp_path / "PolyU", tmp_path / "out") == 2
+    pairs = list(real_test_pairs(tmp_path / "out"))
+    assert sorted(p[0] for p in pairs) == ["Canon5D2_bag", "Nikon800_door"]
+    assert pairs[0][1].mean() > pairs[0][2].mean()

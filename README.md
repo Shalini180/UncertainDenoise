@@ -41,8 +41,9 @@ parameters). The **heavy CNN** is DnCNN-S size (17 × 64, ~0.56M).
 3. **Usefulness:** route the top-*f* uncertain patches to the heavy CNN and plot PSNR against
    GFLOPs per megapixel, **charging each source its own cost**. The oracle curve is the best any
    router could do.
-4. **Under shift:** noise σ 15 / 25 / 50 (inside the training range 0-55), σ 70 (outside), and
-   **real** noise: your own phone bursts and, optionally, SIDD.
+4. **Under shift:** noise σ 15 / 25 / 50 (inside the training range 0-55), σ 70 and 90 (outside),
+   and **real** camera noise: PolyU (100 crops, references averaged over many shots), your own
+   phone bursts and, optionally, SIDD.
 
 Denoising quality (PSNR / SSIM) is reported for noisy input, Gaussian, bilateral, non-local means,
 their consensus, light, light + TTA, ensemble mean and heavy.
@@ -74,6 +75,7 @@ python scripts/fit_handcrafted.py             # validation images only
 python scripts/evaluate.py                    # -> results/ (tables + figures)
 bash scripts/run_router.sh                    # Step 12: gain routers (+/- uncertainty input) + re-evaluation
 bash scripts/run_wide.sh                      # Step 14 diagnostic: router + combiner see sigma up to 75
+bash scripts/run_step16.sh                    # Step 16: PolyU real noise + sigma 90, then everything retrained on sigma <= 75
 ```
 
 ## Outputs (`results/`)
@@ -130,6 +132,7 @@ tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
 - E. Ilg et al., Uncertainty Estimates and Multi-Hypotheses Networks for Optical Flow, ECCV 2018 (sparsification, AUSE).
 - D. Levi et al., Evaluating and Calibrating Uncertainty Prediction in Regression Tasks, Sensors 2022 (ENCE).
 - J. Immerkær, Fast Noise Variance Estimation, CVIU 1996.
+- J. Xu, H. Li, Z. Liang, D. Zhang, L. Zhang, Real-world Noisy Image Denoising: A New Benchmark, arXiv:1804.02603, 2018 (PolyU real-noise dataset).
 - A. Abdelhamed, S. Lin, M. S. Brown, A High-Quality Denoising Dataset for Smartphone Cameras, CVPR 2018 (SIDD).
 - K. Yu et al., Path-Restore, IEEE TPAMI 2021; X. Kong et al., ClassSR, CVPR 2021 (related: learned routing by difficulty).
 - A. Shalini, C. J. Joshua, Learning-Based Uncertainty-Guided Adaptive Image Denoising, IEEE Access 13, 2025.

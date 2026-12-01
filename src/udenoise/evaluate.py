@@ -64,6 +64,8 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
     signs = json.loads((resolve(ec["combiner"]).parent / "signs.json").read_text())
     extra_combs = {}
     for name, path in (ec.get("extra_combiners") or {}).items():
+        if not path:  # disabled in this config
+            continue
         if resolve(path).exists():
             extra_combs[name] = handcrafted.Combiner.load(resolve(path))
         else:
@@ -71,6 +73,8 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
     std_names = set(STD_SOURCES) | set(extra_combs)
     routers = {}
     for name, path in (ec.get("routers") or {}).items():
+        if not path:  # disabled in this config
+            continue
         if not resolve(path).exists():
             print(f"router {name}: {path} not found, skipped")
             continue
