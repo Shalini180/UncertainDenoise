@@ -11,11 +11,18 @@ choose among classical filters. This project asks the question the paper left op
 > uncertainty, does it still work when the noise changes (stronger, or real phone noise), and is
 > it good enough to decide where to spend a bigger network?**
 
-**First results: [docs/RESULTS.md](docs/RESULTS.md).** In short: the free learned variance is the
-best and best-calibrated uncertainty everywhere; the paper's handcrafted uncertainty matches it
-inside the training noise range but breaks at an unseen noise level; and every signal loses its
-routing value under that shift, even a router trained specifically to predict where the heavy
-model helps.
+**Results: [docs/RESULTS.md](docs/RESULTS.md).** In short:
+
+- On synthetic noise the free learned variance is the best and best-calibrated uncertainty, and
+  it keeps ranking errors well past the training noise range. The paper's handcrafted
+  uncertainty matches it in range and breaks outside it unless its combiner sees that range.
+- Routing patches to a bigger network by uncertainty works in range (about 70–80% of the
+  oracle's gain) but fades at the edge of the training noise range. Retraining everything on a
+  wider range moves the failure to the new edge, and even a router trained to predict where
+  the heavy model helps behaves the same way.
+- On **real camera noise** (PolyU) the bigger network is *worse* than the small one, so routing
+  only costs quality. There the paper's simplest component, U1 (local variance), ranks the
+  real errors better than any learned signal.
 
 ## What is compared
 
@@ -76,6 +83,7 @@ python scripts/evaluate.py                    # -> results/ (tables + figures)
 bash scripts/run_router.sh                    # Step 12: gain routers (+/- uncertainty input) + re-evaluation
 bash scripts/run_wide.sh                      # Step 14 diagnostic: router + combiner see sigma up to 75
 bash scripts/run_step16.sh                    # Step 16: PolyU real noise + sigma 90, then everything retrained on sigma <= 75
+python scripts/compare_runs.py results:55 results_wide:75   # Step 17: training-edge figure
 ```
 
 ## Outputs (`results/`)
@@ -87,7 +95,11 @@ bash scripts/run_step16.sh                    # Step 16: PolyU real noise + sigm
 | `routing.csv`, `routing_summary.csv` | quality-vs-compute curves; PSNR at 25% routed and share of the oracle's gain |
 | `sparsification.csv`, `calibration.csv` | curve data behind the figures |
 | `timing.csv` | wall-clock per source (the paper's efficiency theme) |
-| `figures/` | `routing.png`, `sparsification.png`, `ause_heatmap.png`, `spearman_patch_heatmap.png`, `calibration.png`, per-image `example_*.png`, `training.png` |
+| `figures/` | `routing.png`, `sparsification.png`, `ause_heatmap.png`, `spearman_patch_heatmap.png`, `calibration.png`, `routing_router.png`, per-condition `example_*.png`, `training.png` |
+
+`results_wide/` holds the same files for the models trained on σ ≤ 75. `python scripts/compare_runs.py
+results:55 results_wide:75` draws selectivity against noise level for both
+(`docs/figures/training_edge.png`).
 
 ## Design decisions worth knowing
 
@@ -104,10 +116,12 @@ bash scripts/run_step16.sh                    # Step 16: PolyU real noise + sigm
 ## Layout
 
 ```
-configs/   base.yaml (data, training, evaluation), light.yaml, heavy.yaml, smoke.yaml
-docs/      CAPTURE.md (phone burst protocol)
-scripts/   get_data.sh, train.py, fit_handcrafted.py, evaluate.py, make_phone_pairs.py,
-           make_sidd_pairs.py, run_all.sh, smoke_test.sh
+configs/   base.yaml (data, training, evaluation), light.yaml, heavy.yaml, smoke.yaml,
+           router_nounc.yaml, router_wide.yaml, wide.yaml (everything on sigma <= 75)
+docs/      RESULTS.md, CAPTURE.md (phone burst protocol), figures/
+scripts/   get_data.sh, get_polyu.sh, train.py, fit_handcrafted.py, evaluate.py, train_router.py,
+           make_phone_pairs.py, make_sidd_pairs.py, make_polyu_pairs.py, compare_runs.py,
+           run_all.sh, reevaluate.sh, run_router.sh, run_wide.sh, run_step16.sh, smoke_test.sh
 src/udenoise/
   data.py           images, patches, reproducible noise, real pairs
   classical.py      Gaussian / bilateral / NLM / consensus, Immerkær noise estimate
@@ -119,7 +133,7 @@ src/udenoise/
   routing.py        uncertainty-guided routing curves
   router.py         gain router: learns where the heavy model helps (Step 12)
   evaluate.py       the full study      figures.py  all figures
-  realnoise.py      phone bursts -> pairs; SIDD -> pairs
+  realnoise.py      phone bursts, SIDD and PolyU -> clean/noisy pairs
 tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
 ```
 

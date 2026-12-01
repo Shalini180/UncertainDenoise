@@ -284,6 +284,88 @@ def example_figure(npz_path: Path, path: Path) -> None:
     plt.close(fig)
 
 
+EXAMPLE_CONDS = [
+    ("BSD68", "sigma25"),
+    ("BSD68", "sigma70"),
+    ("BSD68", "sigma90"),
+    ("PolyU", "real"),
+    ("Phone", "real"),
+    ("SIDD", "real"),
+]
+
+
+def pick_examples(npzs, limit: int = 6) -> list[Path]:
+    """One example per condition (files are named <set>_<cond>_<image>.npz), preferring
+    in-range, out-of-range and real noise over more images of the same condition."""
+    first: dict[tuple[str, str], Path] = {}
+    for f in sorted(npzs):
+        set_name, cond = f.stem.split("_", 2)[:2]
+        first.setdefault((set_name, cond), f)
+    pick = [first[c] for c in EXAMPLE_CONDS if c in first]
+    pick += [f for f in first.values() if f not in pick]
+    return pick[:limit]
+
+
+EDGE_SOURCES = ["aleatoric", "handcrafted", "gain_router_nounc"]
+
+
+def edge_figure(
+    runs: dict[str, tuple[Path, float]],
+    path: Path,
+    sets=("BSD68", "Set12"),
+    sources=EDGE_SOURCES,
+) -> None:
+    """Routing selectivity against test noise level for runs trained on different ranges.
+    `runs` maps a label to (results directory, top of that run's training σ range). The first
+    run is drawn solid and the second dotted; a vertical line marks each run's training edge."""
+    styles = ["-", ":", "--"]
+    fig, axes = plt.subplots(1, len(sets), figsize=(4.8 * len(sets), 3.8), squeeze=False)
+    for ax, s in zip(axes[0], sets, strict=True):
+        for i, (label, (res, edge)) in enumerate(runs.items()):
+            df = pd.read_csv(Path(res) / "routing_summary.csv")
+            g = df[(df["set"] == s) & df["cond"].str.startswith("sigma")].copy()
+            g["sigma"] = g["cond"].str.removeprefix("sigma").astype(float)
+            for src in sources:
+                d = g[g["source"] == src].sort_values("sigma")
+                if len(d):
+                    ax.plot(
+                        d["sigma"],
+                        d["selectivity"],
+                        styles[i % 3],
+                        marker="o",
+                        markersize=5,
+                        linewidth=2,
+                        color=COLORS.get(src, TEXT2),
+                        label=f"{LABELS.get(src, src)}, {label}",
+                    )
+            ax.axvline(edge, color=TEXT2, linewidth=1, linestyle=styles[i % 3])
+            ax.text(
+                edge,
+                0.98,
+                f" {label}",
+                transform=ax.get_xaxis_transform(),
+                va="top",
+                fontsize=7.5,
+                color=TEXT2,
+            )
+        ax.axhline(0, color=TEXT2, linewidth=1)
+        _style(ax, s)
+        ax.set_xlabel("test noise σ", fontsize=8.5, color=TEXT2)
+        ax.set_ylabel("selectivity at 25%\n(0 = random, 1 = oracle)", fontsize=8.5, color=TEXT2)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=7.5, frameon=False)
+    fig.suptitle(
+        "Routing works inside the training range and fades past its edge",
+        x=0.01,
+        ha="left",
+        fontsize=11,
+        color=TEXT,
+    )
+    fig.tight_layout(rect=(0, 0.16, 1, 1))
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def training_figure(run_dirs: list[Path], path: Path) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.3))
     for i, rd in enumerate(run_dirs):
@@ -352,7 +434,7 @@ def make_all(results: Path, runs: Path | None = None) -> list[Path]:
             title="Does seeing stronger noise in training restore routing? (dotted = wide range)",
         )
         made.append(figs / "routing_wide.png")
-    for npz in sorted((results / "examples").glob("*.npz"))[:6]:
+    for npz in pick_examples((results / "examples").glob("*.npz")):
         example_figure(npz, figs / f"example_{npz.stem}.png")
         made.append(figs / f"example_{npz.stem}.png")
     if runs is not None:
