@@ -26,7 +26,12 @@ ensemble K=5; routing patches 32×32.
 5. **A router trained to predict the heavy model's gain does not fix it** (Step 12, section 6):
    it matches uncertainty routing in range and keeps only slightly more selectivity at σ=70;
    the uncertainty map does not help as a router input.
-6. **Cost:** median per BSD68 image on the Mac: light 40 ms, heavy 106 ms,
+6. **Exposure diagnostic** (Step 14, section 7): refitting the handcrafted combiner with σ=70
+   validation images restores its error prediction (patch Spearman 0.81–0.82, best calibration),
+   so the paper's features were not the weak point; but its routing stays near random. Training
+   the gain router up to σ=75 roughly doubles its σ=70 selectivity, still about half its in-range
+   value.
+7. **Cost:** median per BSD68 image on the Mac: light 40 ms, heavy 106 ms,
    5-model ensemble 79 ms, TTA ×8 175 ms, handcrafted pipeline (CPU) 271 ms.
 
 ## 1. Denoising quality (PSNR, dB)
@@ -203,6 +208,62 @@ Raw share of the oracle's gain at 25% routed (BSD68), for reference:
 | Random | 43% | 43% | 48% | 56% |
 | Oracle | 100% | 100% | 100% | 100% |
 
+
+## 7. Step 14: is the σ = 70 failure about exposure? (diagnostic)
+
+The denoisers were kept exactly as they were (trained on σ ≤ 55). Only the two learnable
+routing signals saw stronger noise: the handcrafted combiner was refitted on validation images
+at σ = 15, 25, 50 **and 70**, and the gain router (no uncertainty input) was retrained on
+σ ∈ [0, 75]. σ = 70 is therefore *not* unseen for these two signals; this is a diagnostic, not a
+fair test of generalisation.
+
+**Error prediction at σ = 70: exposure fixes the handcrafted signal.**
+
+| Signal | BSD68 patch Spearman | BSD68 AUSE | BSD68 ENCE | Set12 patch Spearman | Set12 AUSE | Set12 ENCE |
+|---|---|---|---|---|---|---|
+| Handcrafted + combiner (fitted σ ≤ 50) | 0.66 | 0.49 | 0.28 | 0.52 | 0.48 | 0.28 |
+| Handcrafted + combiner (fitted σ ≤ 70) | 0.81 | 0.43 | 0.13 | 0.82 | 0.40 | 0.11 |
+| Learned variance (reference) | 0.86 | 0.40 | 0.17 | 0.88 | 0.37 | 0.17 |
+
+The paper's components were not the problem: refitted, they rank the light model's errors
+almost as well as the learned variance (patch Spearman 0.81–0.82 vs 0.86–0.88) and are better
+calibrated (ENCE 0.11–0.13 vs 0.17). What broke at σ = 70 was the combiner, fitted only on
+weaker noise.
+
+**Routing selectivity, BSD68: exposure helps the gain router, barely the handcrafted signal.**
+
+| Signal | σ=15 | σ=25 | σ=50 | σ=70 |
+|---|---|---|---|---|
+| Learned variance | 0.68 | 0.61 | 0.43 | 0.16 |
+| Handcrafted (fitted σ ≤ 50) | 0.66 | 0.61 | 0.41 | -0.05 |
+| Handcrafted (fitted σ ≤ 70) | 0.66 | 0.61 | 0.43 | 0.07 |
+| Gain router (trained σ ≤ 55) | 0.63 | 0.62 | 0.49 | 0.24 |
+| Gain router (trained σ ≤ 75) | 0.51 | 0.57 | 0.47 | 0.32 |
+
+**Set12**
+
+| Signal | σ=15 | σ=25 | σ=50 | σ=70 |
+|---|---|---|---|---|
+| Learned variance | 0.64 | 0.59 | 0.54 | 0.04 |
+| Handcrafted (fitted σ ≤ 50) | 0.56 | 0.56 | 0.49 | -0.04 |
+| Handcrafted (fitted σ ≤ 70) | 0.59 | 0.56 | 0.48 | -0.02 |
+| Gain router (trained σ ≤ 55) | 0.69 | 0.65 | 0.54 | 0.08 |
+| Gain router (trained σ ≤ 75) | 0.63 | 0.60 | 0.56 | 0.24 |
+
+- Better error prediction did **not** buy better routing: the refitted handcrafted signal stays
+  near random at σ = 70 (0.07 / −0.02). Knowing where the light model is wrong is still not
+  knowing where the heavy model helps.
+- The gain router is the only signal that improves substantially with exposure (0.24 → 0.32 on
+  BSD68, 0.08 → 0.24 on Set12), at a small cost in range (e.g. BSD68 σ = 15: 0.63 → 0.51). It
+  still keeps only about half of its in-range selectivity, so exposure closes part of the gap,
+  not all of it.
+- A likely reason for the rest: the light and heavy denoisers themselves never saw σ = 70, so
+  where the heavy one helps there is less regular, hence harder to predict. Retraining the
+  denoisers on a wider range is the experiment that would test this.
+- Caveats: one seed per model; differences of a few hundredths of a dB; no per-image test.
+
+![routing with wider training](figures/routing_wide.png)
+
 ## Set12 (same tables)
 
 **AUSE**
@@ -263,5 +324,6 @@ Raw share of the oracle's gain at 25% routed (BSD68), for reference:
 
 1. Real noise: phone bursts → `scripts/make_phone_pairs.py`, then `bash scripts/reevaluate.sh`.
 2. ~~Gain router~~ done in Step 12: it does not fix the collapse (section 6).
-3. Train the denoisers and router with σ up to 75 and check whether handcrafted uncertainty recovers (is its failure
+3. ~~Router and combiner with σ up to 75~~ done in Step 14 (section 7). Next: retrain the
+   denoisers themselves with σ up to 75 and check whether handcrafted uncertainty recovers (is its failure
    about range or about the features?).

@@ -42,6 +42,12 @@ LABELS = {
     "oracle": "Oracle (true error)",
 }
 ROUTER_FOCUS = ["aleatoric", "handcrafted", "gain_router", "gain_router_nounc", "random", "oracle"]
+WIDE_CONDS = [
+    ("BSD68", "sigma25"),
+    ("BSD68", "sigma50"),
+    ("BSD68", "sigma70"),
+    ("Set12", "sigma70"),
+]
 WIDE_FOCUS = [
     "aleatoric",
     "handcrafted",
@@ -337,6 +343,10 @@ def make_all(results: Path, runs: Path | None = None) -> list[Path]:
             route,
             meta,
             figs / "routing_wide.png",
+            conds=[
+                c for c in WIDE_CONDS if ((route["set"] == c[0]) & (route["cond"] == c[1])).any()
+            ]
+            or None,
             sources=WIDE_FOCUS,
             title="Does seeing stronger noise in training restore routing? (dotted = wide range)",
         )
