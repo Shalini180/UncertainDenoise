@@ -1,0 +1,11 @@
+# Part 2 (Step 18+): where to spend the light, on real fluorescence microscopy (FMD).
+fmd:
+  root: ref_fmd             # searched for <config>/raw/<fov>/ frame folders
+  cache: data/fmd           # written by scripts/prepare_fmd.py
+  n_ref: 25                 # frames averaged into the independent reference, never acquired
+  patch: 32                 # re-imaging decisions are made per 32x32 patch
+  seed: 0                   # fixes each FOV's pool/reference split
+  test_fovs: ["19"]         # held-out field of view in every configuration
+  val_fovs: ["20"]          # model selection
+  train_configs: ["Confocal_*", "TwoPhoton_*"]   # microscope types seen in training
+  shift_configs: ["WideField_*"]                 # a microscope type never seen in training

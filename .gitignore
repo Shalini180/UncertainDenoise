@@ -15,3 +15,5 @@ data_smoke/
 runs_smoke/
 results*/
 logs/
+.shim/
+ref_fmd/

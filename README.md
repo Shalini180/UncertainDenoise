@@ -24,6 +24,10 @@ choose among classical filters. This project asks the question the paper left op
   only costs quality. There the paper's simplest component, U1 (local variance), ranks the
   real errors better than any learned signal.
 
+**Part 2 (in progress): where to spend the light.** The same question on real fluorescence
+microscopy, where the extra resource is re-imaging a region (more light) rather than a bigger
+network. Plan and status: [docs/ACQUISITION.md](docs/ACQUISITION.md); data: `bash scripts/get_fmd.sh`.
+
 ## What is compared
 
 | Uncertainty source | What it is | Extra cost |
@@ -117,10 +121,11 @@ results:55 results_wide:75` draws selectivity against noise level for both
 
 ```
 configs/   base.yaml (data, training, evaluation), light.yaml, heavy.yaml, smoke.yaml,
-           router_nounc.yaml, router_wide.yaml, wide.yaml (everything on sigma <= 75)
-docs/      RESULTS.md, CAPTURE.md (phone burst protocol), figures/
+           router_nounc.yaml, router_wide.yaml, wide.yaml (everything on sigma <= 75), fmd.yaml
+docs/      RESULTS.md, ACQUISITION.md (Part 2 plan), CAPTURE.md (phone burst protocol), figures/
 scripts/   get_data.sh, get_polyu.sh, train.py, fit_handcrafted.py, evaluate.py, train_router.py,
            make_phone_pairs.py, make_sidd_pairs.py, make_polyu_pairs.py, compare_runs.py,
+           get_fmd.sh, prepare_fmd.py,
            run_all.sh, reevaluate.sh, run_router.sh, run_wide.sh, run_step16.sh, smoke_test.sh
 src/udenoise/
   data.py           images, patches, reproducible noise, real pairs
@@ -134,6 +139,7 @@ src/udenoise/
   router.py         gain router: learns where the heavy model helps (Step 12)
   evaluate.py       the full study      figures.py  all figures
   realnoise.py      phone bursts, SIDD and PolyU -> clean/noisy pairs
+  fmd.py            FMD microscopy frames, independent references, re-imaging simulator (Part 2)
 tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
 ```
 
@@ -146,6 +152,8 @@ tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
 - E. Ilg et al., Uncertainty Estimates and Multi-Hypotheses Networks for Optical Flow, ECCV 2018 (sparsification, AUSE).
 - D. Levi et al., Evaluating and Calibrating Uncertainty Prediction in Regression Tasks, Sensors 2022 (ENCE).
 - J. Immerkær, Fast Noise Variance Estimation, CVIU 1996.
+- Y. Zhang et al., A Poisson-Gaussian Denoising Dataset with Real Fluorescence Microscopy Images, CVPR 2019 (FMD).
+- C. T. Ye et al., Learned, Uncertainty-driven Adaptive Acquisition for Photon-Efficient Scanning Microscopy, arXiv:2310.16102.
 - J. Xu, H. Li, Z. Liang, D. Zhang, L. Zhang, Real-world Noisy Image Denoising: A New Benchmark, arXiv:1804.02603, 2018 (PolyU real-noise dataset).
 - A. Abdelhamed, S. Lin, M. S. Brown, A High-Quality Denoising Dataset for Smartphone Cameras, CVPR 2018 (SIDD).
 - K. Yu et al., Path-Restore, IEEE TPAMI 2021; X. Kong et al., ClassSR, CVPR 2021 (related: learned routing by difficulty).
