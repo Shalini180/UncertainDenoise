@@ -20,6 +20,8 @@ COLORS = {
     "tta": "#f2a600",
     "handcrafted": "#ee7fac",
     "U3_disagreement": "#008a17",
+    "gain_router": "#6a4ce2",
+    "gain_router_nounc": "#ec4647",
     "random": "#9a9a9a",
     "oracle": "#191919",
 }
@@ -32,9 +34,12 @@ LABELS = {
     "U3_disagreement": "Handcrafted U3 only",
     "U1_spatial": "Handcrafted U1 only",
     "U6_texture": "Handcrafted U6 only",
+    "gain_router": "Gain router (learned)",
+    "gain_router_nounc": "Gain router, no uncertainty input",
     "random": "Random",
     "oracle": "Oracle (true error)",
 }
+ROUTER_FOCUS = ["aleatoric", "handcrafted", "gain_router", "gain_router_nounc", "random", "oracle"]
 ORDER = [
     "aleatoric",
     "ensemble_total",
@@ -106,12 +111,20 @@ def _conditions(df: pd.DataFrame, limit: int = 4) -> list[tuple[str, str]]:
     return pick[:limit]
 
 
-def routing_figure(route: pd.DataFrame, meta: dict, path: Path, conds=None) -> None:
+def routing_figure(
+    route: pd.DataFrame,
+    meta: dict,
+    path: Path,
+    conds=None,
+    sources=None,
+    title: str = "Where to spend the heavy network: quality vs. compute",
+) -> None:
     conds = conds or _conditions(route)
+    sources = sources or ORDER
     fig, axes = plt.subplots(1, len(conds), figsize=(4.2 * len(conds), 3.6), squeeze=False)
     for ax, (s, c) in zip(axes[0], conds, strict=True):
         g = route[(route["set"] == s) & (route["cond"] == c)]
-        for src in ORDER:
+        for src in sources:
             d = g[g["source"] == src].sort_values("fraction")
             if len(d):
                 _line(ax, d["gflops_per_mpix"], d["psnr"], src)
@@ -120,7 +133,7 @@ def routing_figure(route: pd.DataFrame, meta: dict, path: Path, conds=None) -> N
         ax.set_ylabel("PSNR (dB)", fontsize=8.5, color=TEXT2)
     _legend_below(fig, axes[0][0])
     fig.suptitle(
-        "Where to spend the heavy network: quality vs. compute",
+        title,
         x=0.01,
         ha="left",
         fontsize=11,
@@ -294,6 +307,15 @@ def make_all(results: Path, runs: Path | None = None) -> list[Path]:
     ):
         fn(figs / name)
         made.append(figs / name)
+    if set(route["source"]) & {"gain_router", "gain_router_nounc"}:
+        routing_figure(
+            route,
+            meta,
+            figs / "routing_router.png",
+            sources=ROUTER_FOCUS,
+            title="Routing by learned gain vs. by uncertainty",
+        )
+        made.append(figs / "routing_router.png")
     for npz in sorted((results / "examples").glob("*.npz"))[:6]:
         example_figure(npz, figs / f"example_{npz.stem}.png")
         made.append(figs / f"example_{npz.stem}.png")

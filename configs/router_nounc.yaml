@@ -1,0 +1,2 @@
+# Ablation: the same gain router without the uncertainty input.
+router: {use_uncertainty: false}

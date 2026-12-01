@@ -36,3 +36,21 @@ eval:
     - runs/light_s4/final.pt
   heavy_model: runs/heavy/final.pt
   combiner: runs/handcrafted/combiner.pkl
+  routers:                        # optional; skipped if the checkpoint does not exist
+    gain_router: runs/router/best.pt
+    gain_router_nounc: runs/router_nounc/best.pt
+
+# Gain router (src/udenoise/router.py): learns where the heavy model helps.
+router:
+  seed: 0
+  device: auto
+  iters: 2000
+  batch: 16
+  crop: 128                       # 4x4 routing patches per crop
+  patch: 32
+  lr: 1.0e-3
+  rank_weight: 1.0
+  use_uncertainty: true           # feed the light model's predicted log-variance as an input
+  sigma_range: [0, 55]            # same range as the denoisers: sigma 70 stays unseen
+  val_every: 500
+  num_workers: 0

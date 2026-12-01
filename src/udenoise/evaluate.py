@@ -62,6 +62,14 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
     heavy = load_model(resolve(ec["heavy_model"]), device)
     comb = handcrafted.Combiner.load(resolve(ec["combiner"]))
     signs = json.loads((resolve(ec["combiner"]).parent / "signs.json").read_text())
+    routers = {}
+    for name, path in (ec.get("routers") or {}).items():
+        if not resolve(path).exists():
+            print(f"router {name}: {path} not found, skipped")
+            continue
+        from .router import load_router, predict_gain  # torch only when a router is used
+
+        routers[name] = load_router(resolve(path), device)
     K, p = len(lights), int(ec.get("patch", 32))
     f_light, f_heavy = lights[0].flops_per_pixel(), heavy.flops_per_pixel(with_var=False)
     extra = {
@@ -73,6 +81,7 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
         "random": 0,
         "oracle": 0,
         **{s: 0 for s in SINGLE},
+        **{n: r.flops_per_pixel() for n, r in routers.items()},
     }
     fractions = routing.DEFAULT_FRACTIONS
     den_rows, unc_rows, time_rows = [], [], []
@@ -155,6 +164,14 @@ def evaluate(cfg: dict, out_dir: str | Path) -> dict:
                     routing.route_curve(
                         clean, light_mean, heavy_mean, u, p, fractions, mode=mode, seed=idx
                     )
+                )
+            for rname, router in routers.items():
+                g, t_r = timed(
+                    predict_gain, router, noisy, light_mean, light_var, device, device=device
+                )
+                time_rows[-1][f"{rname}_s"] = t_r
+                curves[(set_name, cond, rname)].append(
+                    routing.route_curve(clean, light_mean, heavy_mean, g, p, fractions)
                 )
             sparse[(set_name, cond, "oracle_curve")].append(
                 metrics.sparsification(np.abs(err), err)["oracle"]

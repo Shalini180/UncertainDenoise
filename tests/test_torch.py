@@ -73,3 +73,47 @@ def test_short_training_run(smoke_root, tmp_path):
     )
     s = train(cfg, tmp_path / "run")
     assert (tmp_path / "run" / "final.pt").exists() and s["params"] > 0
+
+
+def test_gain_router_parts():
+    from udenoise.router import GainRouter, pairwise_rank_loss, predict_gain
+
+    for unc in (True, False):
+        r = GainRouter(use_uncertainty=unc).eval()
+        x = torch.rand(2, 1, 64, 64)
+        assert r(x, x, torch.full_like(x, -7.0)).shape == (2, 1, 64, 64)
+        assert r.flops_per_pixel() > 0
+    t = torch.tensor([[1.0, 2.0, 3.0, 4.0]])
+    assert pairwise_rank_loss(t, t) < pairwise_rank_loss(-t, t)
+    g = predict_gain(
+        GainRouter().eval(),
+        np.zeros((40, 48), np.float32),
+        np.zeros((40, 48), np.float32),
+        np.full((40, 48), 1e-3, np.float32),
+        torch.device("cpu"),
+    )
+    assert g.shape == (40, 48)
+
+
+def test_short_router_run(smoke_root, tmp_path):
+    from udenoise.config import load_config
+    from udenoise.router import load_router, train_router
+
+    for name, depth in (("light", 4), ("heavy", 6)):
+        save_model(DnCNNU(depth=depth, width=8), tmp_path / f"{name}.pt")
+    cfg = load_config(
+        "configs/base.yaml",
+        overrides=[
+            f"data.train_dir={smoke_root}/Train",
+            "data.n_val=2",
+            f"eval.light_models=[{tmp_path}/light.pt]",
+            f"eval.heavy_model={tmp_path}/heavy.pt",
+            "router.iters=4",
+            "router.val_every=2",
+            "router.batch=2",
+            "router.device=cpu",
+        ],
+    )
+    s = train_router(cfg, tmp_path / "router")
+    assert (tmp_path / "router" / "best.pt").exists() and s["flops_per_pixel"] > 0
+    assert load_router(tmp_path / "router" / "best.pt").use_uncertainty

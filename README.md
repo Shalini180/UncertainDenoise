@@ -25,6 +25,7 @@ routing value under that shift.
 | Ensemble (epistemic / total) | spread of 5 independently trained light CNNs (Lakshminarayanan et al. 2017) | 4 light passes |
 | Handcrafted + combiner | the paper's components U1-U4, U6 (U5 needs colour) + a learned combiner | CPU filters |
 | Single components | U1, U3, U6 alone (sign fixed on validation) | CPU filters |
+| Gain router (learned) | a tiny CNN that predicts where the heavy model *helps* (its error reduction), with or without the uncertainty map as input | ~15k FLOPs/pixel |
 | Random / Oracle | lower / upper reference (oracle = the true error) | none |
 
 All sources predict the error of the **same light CNN** (8 layers × 32 channels, ~0.06M
@@ -70,6 +71,7 @@ python scripts/train.py --config configs/base.yaml configs/light.yaml --run ligh
 python scripts/train.py --config configs/base.yaml configs/heavy.yaml --run heavy
 python scripts/fit_handcrafted.py             # validation images only
 python scripts/evaluate.py                    # -> results/ (tables + figures)
+bash scripts/run_router.sh                    # Step 12: gain routers (+/- uncertainty input) + re-evaluation
 ```
 
 ## Outputs (`results/`)
@@ -111,6 +113,7 @@ src/udenoise/
   train.py          training loop        infer.py   prediction, TTA, ensemble
   metrics.py        PSNR, SSIM, Spearman, sparsification/AUSE, calibration
   routing.py        uncertainty-guided routing curves
+  router.py         gain router: learns where the heavy model helps (Step 12)
   evaluate.py       the full study      figures.py  all figures
   realnoise.py      phone bursts -> pairs; SIDD -> pairs
 tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
