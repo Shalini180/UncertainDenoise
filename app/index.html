@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to spend the light</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise scientific instrument; calm, exact, a little proud of its data.
+   IDEA: the acquisition planner of a fluorescence microscope: a dark imaging stage and a control rail.
+   PICTURE: the live field of view, large, with the next patches to re-image outlined in fluorescent green.
+   COLOUR and TYPE: dark stage in both themes; GFP green spends light, magma marks doubt; IBM Plex Sans, tabular numbers.
+   LAYOUT: stage left and control rail right on wide screens; on phones title, stage, controls, then the study and method. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f4,#0b0f0d);--ink:light-dark(#111614,#e7ece9);--muted:light-dark(#56615b,#9ba8a1);
+--line:light-dark(#d9dfdb,#24302b);--panel:light-dark(#ffffff,#121916);--stage:#040706;--soft:light-dark(#eaefec,#18211d);
+--gfp:light-dark(#0b8a50,#46d68a);--gfp-ink:light-dark(#ffffff,#04140b);--warn:light-dark(#a6531c,#f0a35e);
+--c-er:#00b894;--c-lv:#257de0;--c-u1:#ee7fac;--c-br:#f2a600;--c-rd:#9a9a9a;--c-or:light-dark(#191919,#e7ece9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.4vw,52px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:26px;line-height:1.15;margin:0 0 8px;font-weight:600;text-wrap:balance}
+.lede{max-width:68ch;color:var(--muted);margin:0;font-size:17px}
+.kicker{font-size:14px;color:var(--muted);margin:0 0 6px}
+.kicker b{color:var(--gfp);font-weight:600}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,2.4vw,32px);align-items:start;margin-top:22px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--stage);border-radius:14px;padding:12px;color:#e7ece9;position:relative}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button,.seg button{font:inherit;font-size:14px;border:1px solid #2a3631;background:#0d1411;color:#c9d3ce;border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#e7ece9;color:#05100a;border-color:#e7ece9}
+.tabs button:disabled{opacity:.35;cursor:not-allowed}
+.view{position:relative;aspect-ratio:1/1;width:100%;border-radius:8px;overflow:hidden;background:#000}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;font-size:14px;color:#a9b6af;margin-top:10px}
+.cap b{color:#e7ece9;font-weight:500}
+.badge{display:inline-block;font-size:12.5px;padding:2px 9px;border-radius:999px;border:1px solid currentColor;margin-left:6px}
+.badge.fam{color:#46d68a}.badge.new{color:#f0a35e}
+.legend{display:flex;align-items:center;gap:8px;font-size:13px;color:#a9b6af;margin-top:8px;min-height:20px}
+.legend i{display:inline-block;height:10px;width:120px;border-radius:3px}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:#c9d3ce;cursor:pointer}
+.toggle input{width:20px;height:20px;accent-color:#46d68a}
+.loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c9d3ce;font-size:15px;background:#040706;z-index:3}
+.loading .bar{width:min(320px,70%);height:6px;background:#1b2622;border-radius:3px;margin:12px auto 0;overflow:hidden}
+.loading .bar i{display:block;height:100%;width:0;background:#46d68a;transition:width .2s}
+.rail{display:grid;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{font-size:15px;margin:0 0 10px;font-weight:600}
+.scenes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+@media(max-width:1100px) and (min-width:901px),(max-width:620px){.scenes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.scene{font:inherit;text-align:left;border:2px solid transparent;background:var(--soft);border-radius:10px;padding:6px;cursor:pointer;color:var(--ink)}
+.scene canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:6px;background:#000}
+.scene span{display:block;font-size:13px;line-height:1.25;margin-top:5px}
+.scene small{display:block;font-size:12.5px;color:var(--muted)}
+.scene[aria-pressed=true]{border-color:var(--gfp)}
+.strats{display:grid;gap:6px}
+.strat{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;align-items:start;padding:8px 10px;border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.strat:has(input:checked){border-color:var(--ink);background:var(--soft)}
+.strat input{position:absolute;opacity:0;pointer-events:none}
+.strat .dot{width:14px;height:14px;border-radius:50%;margin-top:4px}
+.strat b{font-weight:500}.strat small{display:block;color:var(--muted);font-size:13.5px;line-height:1.35}
+.strat:focus-within{outline:2px solid var(--gfp);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--gfp);border-color:var(--gfp);color:var(--gfp-ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.scene:focus-visible{outline:2px solid var(--gfp);outline-offset:2px}
+.reads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.read{border-top:1px solid var(--line);padding-top:8px}
+.read small{display:block;color:var(--muted);font-size:13px}
+.read b{display:block;font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read em{font-style:normal;font-size:13px;color:var(--muted)}
+.pos{color:var(--gfp)}.neg{color:var(--warn)}
+.fig{position:relative;height:230px;margin-top:6px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.keys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:8px}
+.keys span{display:inline-flex;align-items:center;gap:6px}.keys i{width:16px;height:3px;border-radius:2px;display:inline-block}
+.note{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.status{font-size:13.5px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--muted);font-size:13.5px}
+td{font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{display:block;color:var(--muted);font-size:12.5px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols p{margin:6px 0 0;color:var(--muted)}
+.cols b{color:var(--ink);font-weight:600}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.on{border-color:var(--gfp);color:var(--ink)}
+.drop input{display:none}
+footer{font-size:13.5px;color:var(--muted)}
+footer a,.band a{color:inherit}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.read b{font-size:24px}
+  .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9.5em;text-align:start;white-space:normal}
+  .stack td::before{content:attr(data-l);float:inline-start;width:9em;margin-inline-start:-9.5em;color:var(--muted);font-size:13px}
+  .stack td:first-child{padding-inline-start:0;font-weight:600}.stack td:first-child::before{content:none}}
+@media(prefers-reduced-motion:reduce){.loading .bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0"><div class="wrap">
+<p class="kicker">UncertainDenoise · <b>live microscope demo</b></p>
+<h1>Where to spend the light</h1>
+<p class="lede">Every exposure damages a living sample. Here a denoiser decides which quarter of a fluorescence image to image again, using real frames from real microscopes. Try it on a familiar microscope, then on one the model has never seen.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap app">
+<div class="left">
+<section class="stage" aria-label="Microscope view">
+  <div class="tabs" id="layers" role="group" aria-label="What to show">
+    <button data-l="image" aria-pressed="true">Image</button>
+    <button data-l="denoised" aria-pressed="false">Denoised</button>
+    <button data-l="doubt" aria-pressed="false">Don't trust</button>
+    <button data-l="light" aria-pressed="false">Light spent</button>
+    <button data-l="ref" aria-pressed="false">Reference</button>
+  </div>
+  <div class="view" id="view"><canvas id="cv"></canvas>
+    <div class="loading" id="loading"><div><div id="loadmsg">Loading the microscope…</div><div class="bar"><i id="loadbar"></i></div></div></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="cap"><span id="capname">–</span><span id="capround">–</span></div>
+  <label class="toggle" style="margin-top:8px"><input type="checkbox" id="showpicks" checked> Outline the next patches to re-image</label>
+</section>
+<div class="card" style="margin-top:16px"><h3>Sample <span style="font-weight:400;color:var(--muted)">· held-out fields of view, real frames</span></h3><div class="scenes" id="scenes"></div></div>
+</div>
+
+<div class="rail">
+  <div class="card"><h3>Who decides where the light goes</h3>
+    <div class="strats" id="strats"></div>
+    <div class="actions">
+      <button class="btn primary" id="step">Re-image next 25%</button>
+      <button class="btn" id="run">Run to 4×</button>
+      <button class="btn" id="reset">Reset</button>
+    </div>
+  </div>
+  <div class="card" aria-live="polite">
+    <div class="reads">
+      <div class="read"><small>Light used</small><b id="r-dose">–</b><em>frames per pixel, on average</em></div>
+      <div class="read"><small>Image quality</small><b id="r-psnr">–</b><em>PSNR against the reference</em></div>
+      <div class="read"><small>Versus spreading the light evenly</small><b id="r-gain">–</b><em id="r-gainx">same total light</em></div>
+      <div class="read"><small>Light saved</small><b id="r-save">–</b><em>for the same quality</em></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Gain over even imaging, as light is added</h3>
+    <div class="fig"><svg id="chart" role="img" aria-label="PSNR gain over uniform imaging against light dose"></svg></div>
+    <div class="keys" id="keys"></div>
+    <div class="actions"><button class="btn" id="compare">Compare every strategy on this sample</button></div>
+    <p class="note" id="cmpnote">Each run starts from one frame everywhere and re-images 16 of the 64 patches per round.</p>
+  </div>
+</div>
+</div></main>
+
+<section class="band" style="background:var(--panel);border-block:1px solid var(--line)"><div class="wrap">
+<h2>What the full study found</h2>
+<p class="lede">The same rule on every held-out field of view: 18 from familiar microscopes, 60 from an unseen wide-field microscope, and 18 where the denoiser was never trained on single frames. Light saved is against spreading the same light evenly; brackets are 95% intervals for the PSNR gain.</p>
+<div style="margin-top:16px"><table id="findings" class="stack"></table></div>
+<div class="cols">
+  <div><b>Familiar microscopes: about 39% less light.</b><p>Re-imaging where the denoiser is unsure reaches the quality of 6.5 even frames with 4, close to an oracle that knows the truth.</p></div>
+  <div><b>Unseen microscope: it backfires.</b><p>The error is spread out there, so even spreading is already near-optimal. Learned uncertainty loses a little; brightness loses 3.7 dB by re-imaging the same cells again and again.</p></div>
+  <div><b>The safe rule: expected reduction.</b><p>Uncertainty divided by (frames already taken + 1). Free, almost as good where adaptive imaging pays, and never worse than even imaging where it does not.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Try your own image</h2>
+<p class="lede">A single 8-bit PNG or JPEG of a fluorescence image (grayscale or one channel). The denoiser runs on your device; nothing is uploaded. With one image there are no extra frames to take, so the tool shows the cleaned image, where not to trust it, and where it would re-image first.</p>
+<label class="drop" id="drop" style="display:block;margin-top:14px"><input type="file" id="file" accept="image/png,image/jpeg">
+<b style="color:var(--ink)">Choose an image</b> or drop it here</label>
+<p class="note">The model was trained on confocal and two-photon images. On other microscopes, trust the map less: that is exactly the failure the study measured.</p>
+</div></section>
+
+<footer class="band" style="border-top:1px solid var(--line)"><div class="wrap">
+<p style="margin:0 0 8px"><b style="color:var(--ink)">How it works.</b> A 178k-parameter denoising CNN with a learned-variance head, trained on confocal and two-photon images, runs in this page on your GPU (WebGL2), with no server. Its input is the average of the frames taken so far plus a map of how many frames each pixel received. Re-imaging a 32×32 patch adds that patch's next real frame from the recording, so every round is a genuine new measurement. The reference is the average of 25 other frames that are never used as input; quality is PSNR against it, corrected for the reference's own small noise.</p>
+<p style="margin:0 0 8px">Images: held-out fields of view from the FMD dataset (Y. Zhang et al., <i>A Poisson-Gaussian Denoising Dataset with Real Fluorescence Microscopy Images</i>, CVPR 2019), shown for research demonstration. Related work: C. T. Ye et al., <i>Learned, Uncertainty-driven Adaptive Acquisition for Photon-Efficient Scanning Microscopy</i> (arXiv:2310.16102). Builds on A. Shalini and C. J. Joshua, <i>Learning-Based Uncertainty-Guided Adaptive Image Denoising</i>, IEEE Access 13 (2025).</p>
+<p class="status" id="status" style="margin:0">Starting…</p>
+</div></footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const STRATS = [
+  {id:'er', name:'Expected reduction', note:'Recommended. Uncertainty ÷ (frames already taken + 1).', c:'--c-er'},
+  {id:'lv', name:'Learned uncertainty', note:'Where the denoiser says it is unsure.', c:'--c-lv'},
+  {id:'u1', name:'U1, local variance', note:'The handcrafted cue from the IEEE Access paper. No network.', c:'--c-u1'},
+  {id:'br', name:'Brightness', note:'Re-image the brightest regions. A common baseline.', c:'--c-br'},
+  {id:'rd', name:'Random', note:'Any quarter, chosen by chance.', c:'--c-rd'},
+  {id:'or', name:'Oracle', note:'Peeks at the reference and takes the biggest immediate gain each round (a greedy reference, not a ceiling).', c:'--c-or'}];
+const P = 32, FRAC = 0.25;
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const b64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+const f16 = buf => { const u = new Uint16Array(buf), o = new Float32Array(u.length);
+  for (let i = 0; i < u.length; i++) { const h = u[i], s = h >> 15 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023;
+    o[i] = e === 0 ? s * f * 2 ** -24 : e === 31 ? (f ? NaN : s * Infinity) : s * (1 + f / 1024) * 2 ** (e - 15); } return o; };
+const status = t => { $('#status').textContent = t; };
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------------- the denoiser: WebGL2 engine, CPU fallback ---------------- */
+function unpackModel(js) {
+  const L = l => ({shape:l.shape, w:new Float32Array(b64(l.w)), b:new Float32Array(b64(l.b))});
+  return {body:js.body.map(L), noise:L(js.noise), vr:js.var.map(L), clamp:js.logvar_clamp, cin:js.in_channels};
+}
+function makeGL(model) {
+  const cvs = document.createElement('canvas'), gl = cvs.getContext('webgl2', {antialias:false, premultipliedAlpha:false});
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) return null;
+  const VS = `#version 300 es
+  void main(){vec2 v[3]=vec2[](vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));gl_Position=vec4(v[gl_VertexID],0.,1.);}`;
+  const CONV = `#version 300 es
+  precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2D;
+  uniform sampler2DArray X;uniform sampler2D Wt;uniform int CIG;uniform int OG;uniform int RELU;uniform ivec2 SZ;uniform vec4 BIAS;
+  out vec4 o;
+  void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 a=BIAS;
+    for(int t=0;t<9;t++){ivec2 q=p+ivec2(t-3*(t/3)-1,t/3-1);
+      if(q.x<0||q.y<0||q.x>=SZ.x||q.y>=SZ.y)continue;
+      for(int g=0;g<CIG;g++){vec4 x=texelFetch(X,ivec3(q,g),0);int b=(t*CIG+g)*4;
+        a+=texelFetch(Wt,ivec2(b,OG),0)*x.x+texelFetch(Wt,ivec2(b+1,OG),0)*x.y+texelFetch(Wt,ivec2(b+2,OG),0)*x.z+texelFetch(Wt,ivec2(b+3,OG),0)*x.w;}}
+    o=RELU==1?max(a,vec4(0.)):a;}`;
+  const FIN = `#version 300 es
+  precision highp float;precision highp sampler2DArray;
+  uniform sampler2DArray X;uniform sampler2DArray N;uniform sampler2DArray V;uniform vec2 CL;out vec4 o;
+  void main(){ivec2 p=ivec2(gl_FragCoord.xy);
+    o=vec4(texelFetch(X,ivec3(p,0),0).x-texelFetch(N,ivec3(p,0),0).x,clamp(texelFetch(V,ivec3(p,0),0).x,CL.x,CL.y),0.,1.);}`;
+  const prog = fs => { const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+  const conv = prog(CONV), fin = prog(FIN);
+  const U = (p, n) => gl.getUniformLocation(p, n);
+  gl.bindVertexArray(gl.createVertexArray());
+  const fb = gl.createFramebuffer();
+  // weights: texture of width 9*CIG*4, height OG (one row per group of 4 output channels)
+  const wtex = l => { const [, , ci, co] = l.shape, CIG = Math.ceil(ci / 4), OGn = Math.ceil(co / 4), Wd = 9 * CIG * 4;
+    const d = new Float32Array(Wd * OGn * 4);
+    for (let og = 0; og < OGn; og++) for (let t = 0; t < 9; t++) for (let g = 0; g < CIG; g++) for (let k = 0; k < 4; k++) {
+      const c = g * 4 + k; if (c >= ci) continue; const base = ((og * Wd) + (t * CIG + g) * 4 + k) * 4;
+      for (let j = 0; j < 4; j++) { const o = og * 4 + j; if (o < co) d[base + j] = l.w[((t * ci) + c) * co + o]; } }
+    const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, Wd, OGn, 0, gl.RGBA, gl.FLOAT, d); setNearest(gl.TEXTURE_2D);
+    const bias = []; for (let og = 0; og < OGn; og++) bias.push([0, 1, 2, 3].map(j => og * 4 + j < co ? l.b[og * 4 + j] : 0));
+    return {tx, CIG, OG:OGn, bias}; };
+  function setNearest(t) { gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(t, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(t, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(t, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+  const layers = {body:model.body.map(wtex), noise:wtex(model.noise), v0:wtex(model.vr[0]), v1:wtex(model.vr[1])};
+  let size = null, T = {};
+  const arr = (w, h, n) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, w, h, n); setNearest(gl.TEXTURE_2D_ARRAY); return t; };
+  function alloc(w, h) { if (size && size[0] === w && size[1] === h) return;
+    for (const t of Object.values(T)) gl.deleteTexture(t);
+    const groups = Math.max(...model.body.map(l => Math.ceil(l.shape[3] / 4)));
+    T = {x:arr(w, h, 1), a:arr(w, h, groups), b:arr(w, h, groups), n:arr(w, h, 1), v:arr(w, h, Math.ceil(model.vr[0].shape[3] / 4)), v1:arr(w, h, 1), out:null};
+    T.out = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, T.out); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h); setNearest(gl.TEXTURE_2D);
+    size = [w, h]; }
+  function runConv(src, L, dst, relu) {
+    gl.useProgram(conv); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, src); gl.uniform1i(U(conv, 'X'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, L.tx); gl.uniform1i(U(conv, 'Wt'), 1);
+    gl.uniform1i(U(conv, 'CIG'), L.CIG); gl.uniform1i(U(conv, 'RELU'), relu ? 1 : 0); gl.uniform2i(U(conv, 'SZ'), size[0], size[1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    for (let og = 0; og < L.OG; og++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, dst, 0, og);
+      gl.uniform1i(U(conv, 'OG'), og); gl.uniform4fv(U(conv, 'BIAS'), L.bias[og]); gl.drawArrays(gl.TRIANGLES, 0, 3); } }
+  return {kind:'GPU (WebGL2)', run(img, cnt, w, h) {
+    alloc(w, h); gl.viewport(0, 0, w, h);
+    const inp = new Float32Array(w * h * 4); for (let i = 0; i < w * h; i++) { inp[4 * i] = img[i]; inp[4 * i + 1] = 1 / Math.sqrt(cnt[i]); }
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, T.x); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, w, h, 1, gl.RGBA, gl.FLOAT, inp);
+    let src = T.x, dst = T.a;
+    for (const L of layers.body) { runConv(src, L, dst, true); src = dst; dst = dst === T.a ? T.b : T.a; }
+    runConv(src, layers.noise, T.n, false); runConv(src, layers.v0, T.v, true); runConv(T.v, layers.v1, T.v1, false);
+    gl.useProgram(fin); [[T.x, 'X'], [T.n, 'N'], [T.v1, 'V']].forEach(([t, n], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.uniform1i(U(fin, n), i); });
+    gl.uniform2f(U(fin, 'CL'), model.clamp[0], model.clamp[1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.out, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const out = new Float32Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, out);
+    const mean = new Float32Array(w * h), lv = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) { mean[i] = out[4 * i]; lv[i] = out[4 * i + 1]; }
+    return {mean, lv}; }};
+}
+function makeCPU(model) {
+  const conv = (x, ci, w, h, l, relu) => { const co = l.shape[3], out = new Float32Array(co * w * h), W2 = w + 2;
+    const pad = new Float32Array(ci * (h + 2) * W2);
+    for (let c = 0; c < ci; c++) for (let y = 0; y < h; y++) pad.set(x.subarray((c * h + y) * w, (c * h + y + 1) * w), (c * (h + 2) + y + 1) * W2 + 1);
+    for (let o = 0; o < co; o++) { const ob = out.subarray(o * w * h, (o + 1) * w * h); ob.fill(l.b[o]);
+      for (let c = 0; c < ci; c++) for (let ky = 0; ky < 3; ky++) for (let kx = 0; kx < 3; kx++) {
+        const wt = l.w[((ky * 3 + kx) * ci + c) * co + o]; if (wt === 0) continue; const base = c * (h + 2) * W2;
+        for (let y = 0; y < h; y++) { const r = base + (y + ky) * W2 + kx, q = y * w; for (let xx = 0; xx < w; xx++) ob[q + xx] += wt * pad[r + xx]; } }
+      if (relu) for (let i = 0; i < ob.length; i++) if (ob[i] < 0) ob[i] = 0; }
+    return out; };
+  return {kind:'CPU (slow fallback)', run(img, cnt, w, h) {
+    const n = w * h, x = new Float32Array(2 * n); x.set(img); for (let i = 0; i < n; i++) x[n + i] = 1 / Math.sqrt(cnt[i]);
+    let a = x, ci = 2; for (const l of model.body) { a = conv(a, ci, w, h, l, true); ci = l.shape[3]; }
+    const nz = conv(a, ci, w, h, model.noise, false), v = conv(conv(a, ci, w, h, model.vr[0], true), model.vr[0].shape[3], w, h, model.vr[1], false);
+    const mean = new Float32Array(n), lv = new Float32Array(n);
+    for (let i = 0; i < n; i++) { mean[i] = img[i] - nz[i]; lv[i] = Math.min(model.clamp[1], Math.max(model.clamp[0], v[i])); }
+    return {mean, lv}; }};
+}
+
+/* ---------------- the simulated microscope ---------------- */
+async function pixels(buf) {
+  const bmp = await createImageBitmap(new Blob([buf], {type:'image/png'}), {colorSpaceConversion:'none', premultiplyAlpha:'none'});
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(bmp, 0, 0); return g.getImageData(0, 0, bmp.width, bmp.height).data;
+}
+function makeScene(meta, i, fr, rf) {   // fr, rf: RGBA bytes of the frames PNG and the reference PNG
+  const S = meta.size, F = meta.frames, G = S / P, frames = new Uint8Array(F * S * S), ref = new Float32Array(S * S);
+  for (let k = 0; k < frames.length; k++) frames[k] = fr[4 * k];
+  for (let k = 0; k < ref.length; k++) ref[k] = (rf[4 * k] * 256 + rf[4 * k + 1]) / 65535;
+  const srt = Float32Array.from(ref).sort();
+  return {...meta, W:S, H:S, G, F, frames, ref, seed:i + 1, vmax:Math.max(srt[Math.floor(srt.length * 0.997)], 1e-3)};
+}
+function newRun(sc, start = 1) {
+  const n = sc.W * sc.H, sum = new Float32Array(n), counts = new Int32Array(sc.G * sc.G).fill(start);
+  for (let f = 0; f < start; f++) for (let i = 0; i < n; i++) sum[i] += sc.frames[f * n + i] / 255;
+  return {sc, sum, counts, round:0, hist:[]};
+}
+function countMap(run) { const {W, G} = run.sc, c = new Float32Array(W * W);
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) c[y * W + x] = run.counts[((y / P) | 0) * G + ((x / P) | 0)]; return c; }
+function image(run) { const c = countMap(run), o = new Float32Array(c.length); for (let i = 0; i < o.length; i++) o[i] = run.sum[i] / c[i]; return o; }
+function acquire(run, pick) { const {W, G, F, frames} = run.sc, n = W * W;
+  for (const p of pick) { const k = run.counts[p]; if (k >= F) continue; const py = ((p / G) | 0) * P, px = (p % G) * P;
+    for (let y = py; y < py + P; y++) for (let x = px; x < px + P; x++) run.sum[y * W + x] += frames[k * n + y * W + x] / 255;
+    run.counts[p] = k + 1; } run.round++; }
+const dose = run => run.counts.reduce((a, b) => a + b, 0) / run.counts.length;
+function patchMean(a, W, G) { const o = new Float64Array(G * G);
+  for (let y = 0; y < W; y++) { const gy = ((y / P) | 0) * G; for (let x = 0; x < W; x++) o[gy + ((x / P) | 0)] += a[y * W + x]; }
+  for (let i = 0; i < o.length; i++) o[i] /= P * P; return o; }
+function psnr(sc, est) { let s = 0; for (let i = 0; i < est.length; i++) { const d = est[i] - sc.ref[i]; s += d * d; }
+  return 10 * Math.log10(1 / Math.max(s / est.length - sc.ref_var_mean, 1e-12)); }
+function boxReflect(a, W, r) { const out = new Float32Array(a.length), tmp = new Float32Array(a.length), k = 2 * r + 1;
+  const R = i => i < 0 ? -i - 1 : i >= W ? 2 * W - i - 1 : i;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { let s = 0; for (let d = -r; d <= r; d++) s += a[y * W + R(x + d)]; tmp[y * W + x] = s / k; }
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { let s = 0; for (let d = -r; d <= r; d++) s += tmp[R(y + d) * W + x]; out[y * W + x] = s / k; }
+  return out; }
+function u1(img, W) { const sq = img.map(v => v * v), m = boxReflect(img, W, 3), m2 = boxReflect(sq, W, 3), o = new Float32Array(img.length);
+  for (let i = 0; i < o.length; i++) o[i] = Math.log1p(Math.max(m2[i] - m[i] * m[i], 0) * 65025); return o; }
+
+let ENGINE = null;
+async function denoise(run) { const img = image(run); await new Promise(r => setTimeout(r, 0));
+  const t0 = performance.now(), {mean, lv} = ENGINE.run(img, countMap(run), run.sc.W, run.sc.H);
+  ENGINE.ms = performance.now() - t0; return {img, mean, lv}; }
+async function trueGains(run, cur) { const t = {...run, sum:Float32Array.from(run.sum), counts:Int32Array.from(run.counts), hist:[]};
+  acquire(t, [...run.counts.keys()]); const nx = await denoise(t), {W, G} = run.sc;
+  const e1 = new Float32Array(W * W), e2 = new Float32Array(W * W);
+  for (let i = 0; i < e1.length; i++) { e1[i] = (cur.mean[i] - run.sc.ref[i]) ** 2; e2[i] = (nx.mean[i] - run.sc.ref[i]) ** 2; }
+  const a = patchMean(e1, W, G), b = patchMean(e2, W, G); return a.map((v, i) => v - b[i]); }
+async function scores(id, run, cur) { const {W, G} = run.sc;
+  if (id === 'lv' || id === 'er') { const v = patchMean(cur.lv.map(Math.exp), W, G); return id === 'lv' ? v : v.map((x, i) => x / (run.counts[i] + 1)); }
+  if (id === 'u1') return patchMean(u1(cur.img, W), W, G);
+  if (id === 'br') return patchMean(cur.mean, W, G);
+  if (id === 'rd') { const r = mulberry(run.round * 7919 + run.sc.seed * 104729); return Float64Array.from({length:G * G}, r); }
+  return trueGains(run, cur); }
+function topK(sc, run) { const K = Math.round(FRAC * sc.length);
+  return [...sc.keys()].filter(i => run.counts[i] < run.sc.F).sort((a, b) => sc[b] - sc[a] || a - b).slice(0, K); }
+function uniformAt(sc, d) { const u = sc.uniform; if (!u) return NaN; const x = Math.log(d);
+  for (let i = 0; i < u.length - 1; i++) { const a = Math.log(i + 1), b = Math.log(i + 2); if (x <= b) return u[i] + (u[i + 1] - u[i]) * (x - a) / (b - a); }
+  return NaN; }
+function equivDose(sc, q) { const u = sc.uniform; if (q < u[0]) return NaN; if (q > u[u.length - 1]) return Infinity;
+  for (let i = 0; i < u.length - 1; i++) if (q <= u[i + 1]) { const t = (q - u[i]) / Math.max(u[i + 1] - u[i], 1e-9); return Math.exp(Math.log(i + 1) + t * (Math.log(i + 2) - Math.log(i + 1))); }
+  return Infinity; }
+
+/* ---------------- state, rendering ---------------- */
+const st = {scenes:[], sc:null, run:null, cur:null, picks:[], strat:'er', layer:'image', busy:false, curves:{}, upload:null, stop:false};
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const MAGMA = ['#000004', '#2c115f', '#721f81', '#b73779', '#f1605d', '#feb078', '#fcfdbf'];
+const GREEN = ['#06140d', '#0c3a22', '#13643a', '#1f9153', '#46d68a', '#b8f5d0'];
+function lut(stops) { const c = document.createElement('canvas'); c.width = 256; c.height = 1; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 0);
+  stops.forEach((s, i) => gr.addColorStop(i / (stops.length - 1), s)); g.fillStyle = gr; g.fillRect(0, 0, 256, 1); return g.getImageData(0, 0, 256, 1).data; }
+const LM = lut(MAGMA), LG = lut(GREEN);
+function toCanvas(vals, W, map) { const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d'), im = g.createImageData(W, W);
+  for (let i = 0; i < vals.length; i++) { const v = map(vals[i]); im.data.set(v, 4 * i); } g.putImageData(im, 0, 0); return c; }
+const gray = vmax => v => { const t = Math.max(0, Math.min(255, Math.round(255 * Math.sqrt(Math.max(v, 0) / vmax)))); return [t, t, t, 255]; };
+function draw() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), D = Math.round(r.width * dpr);
+  if (!D) return; if (cv.width !== D) { cv.width = cv.height = D; }
+  ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, D, D);
+  const sc = st.upload || st.sc, cur = st.cur; if (!sc || !cur) return;
+  const W = sc.W, s = D / W, L = st.layer;
+  let leg = '';
+  if (L === 'image') ctx.drawImage(toCanvas(cur.img, W, gray(sc.vmax)), 0, 0, D, D);
+  else if (L === 'denoised') ctx.drawImage(toCanvas(cur.mean, W, gray(sc.vmax)), 0, 0, D, D);
+  else if (L === 'ref' && sc.ref) ctx.drawImage(toCanvas(sc.ref, W, gray(sc.vmax)), 0, 0, D, D);
+  else if (L === 'doubt') { const m = sc.umax || 1; ctx.drawImage(toCanvas(cur.lv, W, v => { const t = Math.min(255, Math.round(255 * Math.exp(v / 2) / m)); return [LM[4 * t], LM[4 * t + 1], LM[4 * t + 2], 255]; }), 0, 0, D, D);
+    leg = `<span>sure</span><i style="background:linear-gradient(90deg,${MAGMA.join(',')})"></i><span>unsure (predicted error)</span>`; }
+  else if (L === 'light' && st.run) { const G = sc.G, mx = Math.max(...st.run.counts, 2);
+    for (let i = 0; i < G * G; i++) { const t = Math.round(255 * (st.run.counts[i] - 1) / (mx - 1)); ctx.fillStyle = `rgb(${LG[4 * t]},${LG[4 * t + 1]},${LG[4 * t + 2]})`;
+      ctx.fillRect((i % G) * P * s, ((i / G) | 0) * P * s, P * s + 1, P * s + 1); }
+    if (P * s / dpr >= 26) { ctx.fillStyle = '#e7ece9'; ctx.font = `${Math.round(12 * dpr)}px "IBM Plex Sans",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = 0; i < G * G; i++) ctx.fillText(st.run.counts[i], ((i % G) + .5) * P * s, (((i / G) | 0) + .5) * P * s); }
+    leg = `<span>1 frame</span><i style="background:linear-gradient(90deg,${GREEN.join(',')})"></i><span>${mx} frames</span>`; }
+  if ($('#showpicks').checked && st.picks.length) { ctx.strokeStyle = '#46d68a'; ctx.lineWidth = Math.max(1.5, 2 * dpr); const G = sc.G;
+    for (const p of st.picks) ctx.strokeRect((p % G) * P * s + ctx.lineWidth / 2, ((p / G) | 0) * P * s + ctx.lineWidth / 2, P * s - ctx.lineWidth, P * s - ctx.lineWidth); }
+  $('#legend').innerHTML = leg;
+}
+new ResizeObserver(draw).observe(cv);
+function fmt(v, d = 2, sign = false) { return !isFinite(v) ? '–' : (sign && v > 0 ? '+' : '') + v.toFixed(d).replace('-', '−'); }
+function readouts() {
+  const up = st.upload, run = st.run, sc = st.sc;
+  if (up) { ['#r-dose', '#r-psnr', '#r-gain', '#r-save'].forEach(k => $(k).textContent = '–'); $('#r-gainx').textContent = 'needs more frames'; return; }
+  const d = dose(run), q = run.hist.at(-1).psnr, g = q - uniformAt(sc, d), e = equivDose(sc, q);
+  $('#r-dose').textContent = d.toFixed(2) + '×'; $('#r-psnr').textContent = q.toFixed(2) + ' dB';
+  const gb = $('#r-gain'); gb.textContent = d === 1 ? '0.00 dB' : fmt(g, 2, true) + ' dB'; gb.className = d > 1 ? (g >= 0 ? 'pos' : 'neg') : '';
+  $('#r-gainx').textContent = d > 1 ? `vs ${uniformAt(sc, d).toFixed(2)} dB if spread evenly` : 'same total light';
+  const sv = $('#r-save'); let t = '–', cls = '';
+  if (d > 1 && isFinite(e)) { const v = 1 - d / e; t = (v * 100).toFixed(0).replace('-', '−') + '%'; cls = v >= 0 ? 'pos' : 'neg'; }
+  else if (d > 1 && e === Infinity) { t = '>' + ((1 - d / sc.uniform.length) * 100).toFixed(0) + '%'; cls = 'pos'; }
+  else if (d === 1) t = '0%';
+  sv.textContent = t; sv.className = cls;
+  $('#capround').innerHTML = `Round <b>${run.round}</b> · <b>${d.toFixed(2)}</b> frames per pixel`;
+}
+function chart() {
+  const svg = $('#chart'), W = svg.clientWidth, H = svg.clientHeight; if (!W || !st.sc) return;
+  const cs = st.curves[st.sc.config + st.sc.fov] || {}, live = st.run && st.run.hist.length > 1 ? {[st.strat]:st.run.hist} : {};
+  const all = {...cs, ...live}, pts = Object.values(all).flat().map(p => p.psnr - uniformAt(st.sc, p.dose));
+  let lo = Math.min(-0.5, ...pts), hi = Math.max(0.5, ...pts); const pad = (hi - lo) * .08; lo -= pad; hi += pad;
+  const m = {l:44, r:10, t:10, b:30}, X = d => m.l + (d - 1) / 3 * (W - m.l - m.r), Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const ticks = []; const step = (hi - lo) > 3 ? 1 : (hi - lo) > 1.2 ? 0.5 : 0.25; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
+  let s = ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--line')}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${css('--muted')}">${fmt(v, step < 1 ? 2 : 0, true)}</text>`).join('');
+  s += [1, 2, 3, 4].map(d => `<text x="${X(d)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${css('--muted')}">${d}×</text>`).join('');
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="${css('--muted')}" stroke-width="1.5"/>`;
+  for (const [id, h] of Object.entries(all)) { const S = STRATS.find(z => z.id === id), col = css(S.c);
+    const path = h.map((p, i) => `${i ? 'L' : 'M'}${X(Math.min(p.dose, 4)).toFixed(1)},${Y(p.psnr - uniformAt(st.sc, p.dose)).toFixed(1)}`).join('');
+    s += `<path d="${path}" fill="none" stroke="${col}" stroke-width="${id === st.strat ? 3 : 2}" ${id === 'or' || id === 'rd' ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round"/>`; }
+  svg.innerHTML = s;
+  $('#keys').innerHTML = `<span><i style="background:${css('--muted')}"></i>Even imaging (0 dB)</span>` + Object.keys(all).map(id => { const S = STRATS.find(z => z.id === id); return `<span><i style="background:${css(S.c)}"></i>${S.name}</span>`; }).join('');
+}
+new ResizeObserver(chart).observe($('#chart'));
+async function refresh() {
+  const run = st.run; st.cur = await denoise(run);
+  if (!run.hist.length || run.hist.at(-1).round !== run.round) run.hist.push({round:run.round, dose:dose(run), psnr:psnr(run.sc, st.cur.mean)});
+  if (st.sc.umax == null) { const v = Float32Array.from(st.cur.lv, x => Math.exp(x / 2)).sort(); st.sc.umax = v[Math.floor(v.length * 0.99)]; }
+  st.picks = topK(await scores(st.strat, run, st.cur), run); draw(); readouts(); chart();
+  status(`Denoiser: ${ENGINE.kind}, ${ENGINE.ms.toFixed(0)} ms per pass. ${st.check || ''}`);
+}
+function lock(b) { st.busy = b; ['#step', '#reset', '#compare'].forEach(k => $(k).disabled = b || !!st.upload); $('#run').textContent = b && st.running ? 'Stop' : 'Run to 4×';
+  $('#run').disabled = !!st.upload || (b && !st.running); }
+async function step() { if (st.busy || st.upload) return; lock(true); acquire(st.run, st.picks); await refresh(); lock(false); }
+async function runTo4() { if (st.running) { st.stop = true; return; } if (st.busy || st.upload) return;
+  st.running = true; st.stop = false; lock(true);
+  while (dose(st.run) < 4 - 1e-9 && !st.stop) { acquire(st.run, st.picks); await refresh(); await new Promise(r => setTimeout(r, 120)); }
+  st.running = false; lock(false); }
+async function reset() { if (st.busy) return; lock(true); st.run = newRun(st.sc); await refresh(); lock(false); }
+async function selectScene(i) {
+  if (st.busy) return; lock(true); st.upload = null; setLayers(); st.sc = st.scenes[i];
+  document.querySelectorAll('.scene').forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  const sc = st.sc;
+  $('#capname').innerHTML = `<b>${sc.microscope}</b> · ${sc.sample} <span class="badge ${sc.familiar ? 'fam' : 'new'}">${sc.familiar ? 'familiar microscope' : 'never seen in training'}</span>`;
+  if (!sc.uniform) { sc.uniform = []; for (let n = 1; n <= 6; n++) { const r = newRun(sc, n); const o = await denoise(r); sc.uniform.push(psnr(sc, o.mean)); } }
+  st.run = newRun(sc); await refresh(); lock(false);
+}
+async function compareAll() {
+  if (st.busy || st.upload) return; lock(true); const sc = st.sc, key = sc.config + sc.fov, out = {};
+  for (const S of STRATS) { const run = newRun(sc);
+    while (true) { const cur = await denoise(run); run.hist.push({round:run.round, dose:dose(run), psnr:psnr(sc, cur.mean)});
+      $('#cmpnote').textContent = `Running ${S.name}: ${dose(run).toFixed(2)}× of 4×…`;
+      if (dose(run) >= 4 - 1e-9) break; acquire(run, topK(await scores(S.id, run, cur), run)); }
+    out[S.id] = run.hist; st.curves[key] = {...out}; chart(); }
+  const best = Object.entries(out).filter(([k]) => k !== 'or').map(([k, h]) => [k, h.at(-1).psnr - uniformAt(sc, h.at(-1).dose)]).sort((a, b) => b[1] - a[1]);
+  const nm = k => STRATS.find(z => z.id === k).name;
+  $('#cmpnote').textContent = `At 4× on this sample: best rule ${nm(best[0][0])} (${fmt(best[0][1], 2, true)} dB vs even), worst ${nm(best.at(-1)[0])} (${fmt(best.at(-1)[1], 2, true)} dB). Oracle ${fmt(out.or.at(-1).psnr - uniformAt(sc, out.or.at(-1).dose), 2, true)} dB.`;
+  lock(false); chart();
+}
+function setLayers() { document.querySelectorAll('#layers button').forEach(b => { const l = b.dataset.l;
+  b.disabled = !!st.upload && (l === 'light' || l === 'ref'); if (b.disabled && st.layer === l) st.layer = 'image';
+  b.setAttribute('aria-pressed', st.layer === l); }); }
+async function useUpload(file) {
+  if (st.busy) return; let bmp; try { bmp = await createImageBitmap(file); } catch { status('That file could not be read as an image.'); return; }
+  const S = Math.min(512, Math.floor(Math.min(bmp.width, bmp.height) / P) * P); if (S < 64) { status('The image needs to be at least 64 × 64 pixels.'); return; }
+  const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.drawImage(bmp, (bmp.width - S) / 2, (bmp.height - S) / 2, S, S, 0, 0, S, S);
+  const d = g.getImageData(0, 0, S, S).data, img = new Float32Array(S * S);
+  for (let i = 0; i < img.length; i++) img[i] = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255;
+  lock(true); const frames = Uint8Array.from(img, v => Math.round(v * 255)), srt = Float32Array.from(img).sort();
+  const up = {W:S, H:S, G:S / P, F:1, frames, ref:null, vmax:Math.max(srt[Math.floor(srt.length * .997)], 1e-3), umax:null, seed:7};
+  st.upload = up; st.run = {sc:up, sum:Float32Array.from(img), counts:new Int32Array(up.G * up.G).fill(1), round:0, hist:[]};
+  status('Denoising your image…');
+  st.cur = await denoise(st.run); const v = Float32Array.from(st.cur.lv, x => Math.exp(x / 2)).sort(); up.umax = v[Math.floor(v.length * .99)];
+  const sc0 = await scores('er', {...st.run, counts:new Int32Array(up.G * up.G).fill(1)}, st.cur);
+  st.picks = [...sc0.keys()].sort((a, b) => sc0[b] - sc0[a]).slice(0, Math.round(FRAC * sc0.length));
+  st.layer = 'doubt'; setLayers(); document.querySelectorAll('.scene').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  $('#capname').innerHTML = `<b>Your image</b> · ${S} × ${S} px, one frame`; $('#capround').textContent = 'Outlined: where expected reduction would re-image first';
+  draw(); readouts(); lock(false); $('#view').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'center'});
+  status(`Your image: denoised on ${ENGINE.kind} in ${ENGINE.ms.toFixed(0)} ms. Pick a sample to return to the microscope.`);
+}
+
+/* ---------------- start ---------------- */
+async function fetchBytes(url, total, onp) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body && r.body.getReader ? r.body.getReader() : null; if (!rd) return r.arrayBuffer();
+  const parts = []; let got = 0; for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(got, total); }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer; }
+function findingsTable(rows) {
+  const L = {expected_reduction:'Expected reduction', learned_variance:'Learned uncertainty', gain_net:'Gain network (trained)', U1:'U1, local variance', intensity:'Brightness', random:'Random', oracle:'Oracle'};
+  const C = [['seen', 'Familiar microscopes'], ['unseen', 'Unseen microscope'], ['seen_edge', 'Beyond training range']];
+  const pct = v => { const r = Math.round(v * 100); return (r === 0 ? '0' : String(r).replace('-', '−')) + '%'; };
+  const cell = (r, lab) => { if (!r) return `<td data-l="${lab}">not tested</td>`; const s = r.light_saving, g = r.gain_vs_uniform_end;
+    return `<td data-l="${lab}"><b class="${Math.round(s * 100) >= 0 ? 'pos' : 'neg'}" style="font-weight:600">${pct(s)}</b><small>${fmt(g, 2, true)} dB [${fmt(r.gain_end_ci_lo, 2, true)}, ${fmt(r.gain_end_ci_hi, 2, true)}]</small></td>`; };
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  $('#findings').innerHTML = `<thead><tr><th>Rule</th>${C.map(c => `<th>${c[1]}<br>light saved</th>`).join('')}</tr></thead><tbody>` +
+    Object.keys(L).map(sig => `<tr><td>${esc(L[sig])}</td>${C.map(([c, lab]) => cell(rows.find(r => r.cond === c && r.signal === sig), lab)).join('')}</tr>`).join('') + '</tbody>';
+}
+async function selfTest(model) {
+  try { const ck = await (await fetch('data/check.json')).json(), sc = st.scenes[ck.scene], r = newRun(sc, ck.frames), o = ENGINE.run(image(r), countMap(r), sc.W, sc.H);
+    const em = f16(b64(ck.mean_f16)), el = f16(b64(ck.logvar_f16)); let dm = 0, dl = 0;
+    for (let i = 0; i < em.length; i++) { dm = Math.max(dm, Math.abs(o.mean[i] - em[i])); dl = Math.max(dl, Math.abs(o.lv[i] - el[i])); }
+    const ok = dm < 2e-3 && dl < 2e-2; st.check = ok ? `Model check passed: matches the Python model (largest difference ${dm.toExponential(1)}).` : `Model check: differs from the Python model by up to ${dm.toFixed(4)}; results may be off on this device.`;
+    window.__check = {dm, dl, ok, psnr:psnr(sc, o.mean), want:ck.psnr_corrected};
+    if (!ok && ENGINE.kind.startsWith('GPU')) { ENGINE = makeCPU(model); st.check += ' Switched to the CPU engine.'; }
+  } catch (e) { st.check = 'Model check unavailable.'; }
+}
+async function main() {
+  const bar = $('#loadbar'), msg = $('#loadmsg');
+  try {
+    const [man, mj, fj] = await Promise.all([fetch('data/scenes.json').then(r => r.json()), fetch('data/model.json').then(r => r.json()), fetch('data/findings.json').then(r => r.json())]);
+    findingsTable(fj);
+    const total = man.scenes.reduce((a, s) => a + s.bytes, 0); let done = 0;
+    const prog = g => { bar.style.width = (100 * (done + g) / total).toFixed(1) + '%'; msg.textContent = `Loading real microscope frames: ${((done + g) / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; };
+    for (const [i, m] of man.scenes.entries()) { const a = await fetchBytes('data/' + m.frames_png, 0, prog); done += a.byteLength;
+      const b = await fetchBytes('data/' + m.ref_png, 0, prog); done += b.byteLength;
+      st.scenes.push(makeScene(m, i, await pixels(a), await pixels(b))); }
+    msg.textContent = 'Starting the denoiser on your device…';
+    const model = unpackModel(mj);
+    try { ENGINE = window.__forceCPU ? null : makeGL(model); } catch (e) { ENGINE = null; console.warn(e); }
+    if (!ENGINE) ENGINE = makeCPU(model);
+    await selfTest(model);
+    $('#scenes').innerHTML = st.scenes.map((s, i) => `<button class="scene" aria-pressed="false" data-i="${i}"><canvas width="96" height="96"></canvas><span>${s.sample}</span><small>${s.microscope}${s.familiar ? '' : ' · unseen'}</small></button>`).join('');
+    document.querySelectorAll('.scene').forEach((b, i) => { const sc = st.scenes[i], c = b.querySelector('canvas'), g = c.getContext('2d'); g.imageSmoothingEnabled = true;
+      g.drawImage(toCanvas(sc.ref, sc.W, gray(sc.vmax)), 0, 0, 96, 96); b.onclick = () => selectScene(i); });
+    lock(false); await selectScene(0);
+    $('#loading').remove(); window.__ready = true;
+  } catch (e) { console.error(e); msg.textContent = 'Could not start: ' + e.message; status('Could not start: ' + e.message); }
+}
+$('#strats').innerHTML = STRATS.map((s, i) => `<label class="strat"><input type="radio" name="strat" value="${s.id}" ${i ? '' : 'checked'}><span class="dot" style="background:var(${s.c})"></span><span><b>${s.name}</b><small>${s.note}</small></span></label>`).join('');
+$('#strats').addEventListener('change', async e => { st.strat = e.target.value; if (st.busy || !st.run || st.upload) return; lock(true); st.picks = topK(await scores(st.strat, st.run, st.cur), st.run); draw(); chart(); lock(false); });
+$('#layers').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; st.layer = b.dataset.l; setLayers(); draw(); });
+$('#showpicks').addEventListener('change', draw);
+$('#step').onclick = step; $('#run').onclick = runTo4; $('#reset').onclick = reset; $('#compare').onclick = compareAll;
+const drop = $('#drop'), file = $('#file');
+file.addEventListener('change', () => file.files[0] && useUpload(file.files[0]));
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) useUpload(f); });
+window.__st = st; window.__setEngine = e => { ENGINE = e; }; lock(true); main();
+}
+</script>
+</body>
+</html>

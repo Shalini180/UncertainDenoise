@@ -237,4 +237,38 @@ procedure.
 | 18 | FMD download, cache, frame split, re-imaging simulator, tests | done |
 | 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | done (results above) |
 | 20 | Re-imaging study: 7 signals (incl. a gain network and the free "expected reduction"), 12 rounds, familiar / unseen / beyond-range conditions, bootstrap intervals, figures | done (results above) |
-| 21 | Demo app: load an image, see the "don't trust" map and where to re-image | planned |
+| 21 | In-browser app: the trained denoiser on WebGL2, live re-imaging with real frames, strategy comparison, your own image | done (`app/`, see below) |
+
+## Step 21: the app
+
+`app/index.html` is a self-contained page: the trained microscopy denoiser runs in the visitor's
+browser on the GPU through WebGL2 shaders written for this project (no machine-learning library,
+no server), with a plain-JavaScript fallback. It holds 25 real frames for each of six held-out
+fields of view (four from familiar microscopes, two from the unseen wide-field one), so
+re-imaging a patch really adds that patch's next recorded frame.
+
+- Pick a sample and a rule, then re-image a quarter of the patches at a time, or run to 4 frames
+  per pixel. The page shows the image, the denoised image, the "don't trust" map, where the
+  light went, and the reference, and keeps score against spreading the same light evenly.
+- "Compare every strategy" runs all six rules on the current sample and plots them. Checked with
+  the real model in headless Chromium on the confocal nuclei sample: every informed rule beats
+  even imaging at 4 frames per pixel (brightness +2.58 dB, learned uncertainty +2.52, U1 +2.49,
+  expected reduction +2.37), random does not (−0.14). The greedy oracle (+2.20) lands below
+  them: it takes the largest immediate gain each round, which is not the best plan over 12
+  rounds, so it is a reference rather than a ceiling. The same holds for the study's oracle.
+- "Try your own image" denoises a PNG or JPEG on the device and outlines where expected reduction
+  would re-image first (one image has no further frames, so it cannot be re-imaged).
+- On start the page checks itself: the browser's output on a fixed input must match the numpy
+  model, which in turn reproduces the PyTorch evaluation (38.289 dB against 38.289 dB). In
+  headless Chromium the WebGL2 engine matches to 2.4e-4 (largest pixel difference).
+
+Build and run locally (no torch needed for the export):
+
+```bash
+python scripts/export_app.py              # app/data/: weights, six scenes, check, study numbers
+python -m http.server -d app 8000         # then open http://localhost:8000
+```
+
+`app/data/` (weights, PNG scenes, check) is git-ignored because it contains FMD frames. The FMD repository is MIT-licensed for
+code; no separate licence for the images was found, so cite the dataset (Zhang et al., CVPR 2019)
+wherever the app is shown.

@@ -60,3 +60,15 @@ fmd_acq:
     - {name: seen, split: test, model: main}       # held-out FOVs, familiar microscopes
     - {name: unseen, split: shift, model: main}    # every FOV of the unseen wide-field microscope
     - {name: seen_edge, split: test, model: edge}  # denoiser never trained on single frames
+
+# Step 21: the in-browser app (scripts/export_app.py writes app/data/)
+app:
+  model: runs_fmd/main/final.pt
+  size: 256                 # crop shown in the app (8 x 8 patches of 32 px)
+  scenes:                   # held-out fields of view only; BPAE = bovine pulmonary artery cells
+    - {config: Confocal_BPAE_B, fov: 19, microscope: Confocal, sample: "Cell nuclei", familiar: true}
+    - {config: Confocal_FISH, fov: 19, microscope: Confocal, sample: "Zebrafish embryo", familiar: true}
+    - {config: TwoPhoton_MICE, fov: 19, microscope: Two-photon, sample: "Mouse brain tissue", familiar: true}
+    - {config: TwoPhoton_BPAE_R, fov: 20, microscope: Two-photon, sample: "Mitochondria", familiar: true}
+    - {config: WideField_BPAE_B, fov: 1, microscope: Wide-field, sample: "Cell nuclei", familiar: false}
+    - {config: WideField_BPAE_G, fov: 19, microscope: Wide-field, sample: "Actin filaments", familiar: false}

@@ -119,3 +119,32 @@ def test_acquisition_study_end_to_end(fake_fmd, tmp_path):
     assert len(s) == 7 + 7 + 6 and pd.notna(s["psnr_end"]).all()
     for f in acquisition_figures(tmp_path / "res"):
         assert f.stat().st_size > 10_000
+
+
+def test_app_export_matches_torch(tmp_path):
+    """The browser app's weights: read the checkpoint without torch, fold batch norm, and the
+    numpy forward pass must reproduce the PyTorch model."""
+    from udenoise.app_export import fold_model, forward_numpy, model_json, read_checkpoint
+
+    torch.manual_seed(0)
+    m = DnCNNU(depth=4, width=8, in_channels=2)
+    with torch.no_grad():  # non-trivial batch-norm statistics
+        for mod in m.modules():
+            if isinstance(mod, torch.nn.BatchNorm2d):
+                mod.running_mean.uniform_(-0.2, 0.2)
+                mod.running_var.uniform_(0.5, 2.0)
+                mod.weight.uniform_(0.5, 1.5)
+                mod.bias.uniform_(-0.1, 0.1)
+    m.eval()
+    save_model(m, tmp_path / "m.pt")
+    ck = read_checkpoint(tmp_path / "m.pt")
+    assert ck["hparams"]["in_channels"] == 2
+    folded = fold_model(ck)
+    x = np.random.default_rng(0).random((24, 20, 2)).astype(np.float32)
+    mean, logvar = forward_numpy(folded, x)
+    with torch.no_grad():
+        tm, tl = m(torch.from_numpy(x.transpose(2, 0, 1)[None].copy()))
+    assert np.allclose(mean, tm[0, 0].numpy(), atol=1e-5)
+    assert np.allclose(logvar, tl[0, 0].numpy(), atol=1e-4)
+    js = model_json(folded)
+    assert len(js["body"]) == 3 and js["body"][0]["shape"] == [3, 3, 2, 8]

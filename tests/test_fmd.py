@@ -150,3 +150,21 @@ def test_top_k_and_selectivity():
     assert fmd.top_k_mask(s, elig, 9).sum() == 3
     assert fmd.selectivity(0.5, 0.5, 1.0) == 0.0 and fmd.selectivity(1.0, 0.5, 1.0) == 1.0
     assert np.isnan(fmd.selectivity(1.0, 0.5, 0.5))
+
+
+def test_app_crop_and_conv():
+    from udenoise.app_export import best_crop, conv3x3
+
+    ref = np.zeros((128, 128), np.float32)
+    ref[80:96, 40:56] = 1.0  # one bright cell: the chosen window must contain all of it
+    y, x = best_crop(ref, 64, 32)
+    assert y % 32 == 0 and x % 32 == 0 and y <= 80 and y + 64 >= 96 and x <= 40 and x + 64 >= 56
+    rng = np.random.default_rng(1)
+    x = rng.random((6, 5, 2)).astype(np.float32)
+    layer = {"w": rng.standard_normal((3, 3, 2, 3)).astype(np.float32), "b": np.ones(3, np.float32)}
+    p = np.pad(x, ((1, 1), (1, 1), (0, 0)))
+    naive = np.ones((6, 5, 3), np.float32)
+    for y in range(6):
+        for xx in range(5):
+            naive[y, xx] += np.einsum("hwi,hwio->o", p[y : y + 3, xx : xx + 3], layer["w"])
+    assert np.allclose(conv3x3(x, layer), naive, atol=1e-5)

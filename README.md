@@ -36,6 +36,11 @@ than a bigger network. Results: [docs/ACQUISITION.md](docs/ACQUISITION.md). In s
   nearly all of the saving where it exists and does no harm where it does not. A learned
   gain network does no better.
 
+**Try it:** `app/index.html` runs the trained microscopy denoiser in the browser (WebGL2, no
+server) on real frames, lets you choose who decides where the light goes, and keeps score
+against even imaging. Build it with `python scripts/export_app.py`, serve with
+`python -m http.server -d app 8000`.
+
 Data: `bash scripts/get_fmd.sh`;
 microscopy denoisers and their evaluation: `bash scripts/run_step19.sh` (-> `results_fmd/`);
 the re-imaging study: `bash scripts/run_step20.sh` (-> `results_acq/`).
@@ -138,7 +143,7 @@ docs/      RESULTS.md, ACQUISITION.md (Part 2 plan), CAPTURE.md (phone burst pro
 scripts/   get_data.sh, get_polyu.sh, train.py, fit_handcrafted.py, evaluate.py, train_router.py,
            make_phone_pairs.py, make_sidd_pairs.py, make_polyu_pairs.py, compare_runs.py,
            get_fmd.sh, prepare_fmd.py, train_fmd.py, evaluate_fmd.py, run_step19.sh,
-           train_gain_fmd.py, acquisition_study.py, run_step20.sh,
+           train_gain_fmd.py, acquisition_study.py, run_step20.sh, export_app.py,
            run_all.sh, reevaluate.sh, run_router.sh, run_wide.sh, run_step16.sh, smoke_test.sh
 src/udenoise/
   data.py           images, patches, reproducible noise, real pairs
@@ -157,6 +162,8 @@ src/udenoise/
   fmd_eval.py       denoising and uncertainty on held-out and never-seen microscopes
   fmd_acq.py        re-imaging rounds, the signals, the gain network (Step 20)
   fmd_summary.py    light saving, gain over uniform imaging, selectivity, bootstrap intervals
+  app_export.py     torch-free checkpoint reader, batch-norm folding, numpy check, app assets
+app/       index.html: the in-browser app (WebGL2 inference); app/data/ is generated
 tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
 ```
 
