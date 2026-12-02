@@ -11,6 +11,7 @@ cd "$(dirname "$0")/.."
 mkdir -p logs
 exec > >(tee -a logs/run_all.log) 2>&1
 source .venv/bin/activate
+export PYTHONUNBUFFERED=1  # show progress in the log as it happens
 echo "== start $(date)"
 for s in 0 1 2 3 4; do
   if [ -f "runs/light_s$s/final.pt" ]; then echo "light_s$s done, skipping"; continue; fi

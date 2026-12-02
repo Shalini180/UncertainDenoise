@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 mkdir -p logs
 exec > >(tee -a logs/run_router.log) 2>&1
 source .venv/bin/activate
+export PYTHONUNBUFFERED=1  # show progress in the log as it happens
 echo "== start $(date)"
 [ -f runs/router/best.pt ] || python scripts/train_router.py --run router
 [ -f runs/router_nounc/best.pt ] || python scripts/train_router.py --run router_nounc \

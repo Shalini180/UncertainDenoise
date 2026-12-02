@@ -389,8 +389,9 @@ function draw() {
   else if (L === 'light' && st.run) { const G = sc.G, mx = Math.max(...st.run.counts, 2);
     for (let i = 0; i < G * G; i++) { const t = Math.round(255 * (st.run.counts[i] - 1) / (mx - 1)); ctx.fillStyle = `rgb(${LG[4 * t]},${LG[4 * t + 1]},${LG[4 * t + 2]})`;
       ctx.fillRect((i % G) * P * s, ((i / G) | 0) * P * s, P * s + 1, P * s + 1); }
-    if (P * s / dpr >= 26) { ctx.fillStyle = '#e7ece9'; ctx.font = `${Math.round(12 * dpr)}px "IBM Plex Sans",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (let i = 0; i < G * G; i++) ctx.fillText(st.run.counts[i], ((i % G) + .5) * P * s, (((i / G) | 0) + .5) * P * s); }
+    if (P * s / dpr >= 26) { ctx.font = `${Math.round(12 * dpr)}px "IBM Plex Sans",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = 0; i < G * G; i++) { const t = (st.run.counts[i] - 1) / (mx - 1); ctx.fillStyle = t > 0.55 ? '#06140d' : '#e7ece9';
+        ctx.fillText(st.run.counts[i], ((i % G) + .5) * P * s, (((i / G) | 0) + .5) * P * s); } }
     leg = `<span>1 frame</span><i style="background:linear-gradient(90deg,${GREEN.join(',')})"></i><span>${mx} frames</span>`; }
   if ($('#showpicks').checked && st.picks.length) { ctx.strokeStyle = '#46d68a'; ctx.lineWidth = Math.max(1.5, 2 * dpr); const G = sc.G;
     for (const p of st.picks) ctx.strokeRect((p % G) * P * s + ctx.lineWidth / 2, ((p / G) | 0) * P * s + ctx.lineWidth / 2, P * s - ctx.lineWidth, P * s - ctx.lineWidth); }

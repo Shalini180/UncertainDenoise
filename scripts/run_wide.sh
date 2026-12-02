@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 mkdir -p logs
 exec > >(tee -a logs/run_wide.log) 2>&1
 source .venv/bin/activate
+export PYTHONUNBUFFERED=1  # show progress in the log as it happens
 echo "== start $(date)"
 [ -f runs/handcrafted_wide/combiner.pkl ] || \
   python scripts/fit_handcrafted.py --out runs/handcrafted_wide --sigmas 15 25 50 70

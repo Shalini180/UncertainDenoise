@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 mkdir -p logs
 exec > >(tee -a logs/run_step16.log) 2>&1
 source .venv/bin/activate
+export PYTHONUNBUFFERED=1  # show progress in the log as it happens
 echo "== start $(date)"
 [ -d data/polyu_pairs ] || bash scripts/get_polyu.sh
 if [ ! -f results/.step16_done ]; then

@@ -1,188 +1,140 @@
-# UncertainDenoise: can a denoiser tell where it is wrong?
+# Where to spend the light
 
-A personal research project extending *Learning-Based Uncertainty-Guided Adaptive Image Denoising:
-A Multi-Scale Patch Selection Framework* (A. Shalini, C. J. Joshua, IEEE Access 13, 2025,
-doi:10.1109/ACCESS.2025.3640164).
+**Can a denoiser tell where it is wrong, and should it decide where a microscope looks again?**
 
-That paper estimated per-patch uncertainty with **six handcrafted components** and used it to
-choose among classical filters. This project asks the question the paper left open:
+[![tests](https://github.com/Shalini180/UncertainDenoise/actions/workflows/tests.yml/badge.svg)](https://github.com/Shalini180/UncertainDenoise/actions/workflows/tests.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![paper](https://img.shields.io/badge/extends-IEEE%20Access%202025-00629b.svg)](https://doi.org/10.1109/ACCESS.2025.3640164)
 
-> **Does a CNN's *learned* uncertainty point at its real mistakes better than handcrafted
-> uncertainty, does it still work when the noise changes (stronger, or real phone noise), and is
-> it good enough to decide where to spend a bigger network?**
+![One real sample: a noisy frame, the denoised image, where not to trust it, and where the next light went; and the light each rule saves on a familiar and an unseen microscope](docs/figures/teaser.png)
 
-**Results: [docs/RESULTS.md](docs/RESULTS.md).** In short:
+Every exposure damages a living sample, so a fluorescence microscope should image again only where
+it matters. This project trains a denoiser that also predicts **where it is likely to be wrong**,
+then tests, on real recordings from confocal, two-photon and wide-field microscopes, whether that
+prediction is a good guide for **where to spend the next light**. The answer depends on whether
+the microscope is one the model knows, and a one-line rule handles both cases.
 
-- On synthetic noise the free learned variance is the best and best-calibrated uncertainty, and
-  it keeps ranking errors well past the training noise range. The paper's handcrafted
-  uncertainty matches it in range and breaks outside it unless its combiner sees that range.
-- Routing patches to a bigger network by uncertainty works in range (about 70–80% of the
-  oracle's gain) but fades at the edge of the training noise range. Retraining everything on a
-  wider range moves the failure to the new edge, and even a router trained to predict where
-  the heavy model helps behaves the same way.
-- On **real camera noise** (PolyU) the bigger network is *worse* than the small one, so routing
-  only costs quality. There the paper's simplest component, U1 (local variance), ranks the
-  real errors better than any learned signal.
+It extends my IEEE Access paper on uncertainty-guided denoising
+([Shalini & Joshua, 2025](https://doi.org/10.1109/ACCESS.2025.3640164)) from handcrafted
+uncertainty and classical filters to learned uncertainty, real noise and adaptive acquisition.
 
-**Part 2: where to spend the light.** The same question on real fluorescence microscopy (FMD),
-where the extra resource is re-imaging a region (more light, more damage to the sample) rather
-than a bigger network. Results: [docs/ACQUISITION.md](docs/ACQUISITION.md). In short:
+## Key findings
 
-- On familiar microscopes, re-imaging the regions the denoiser is unsure about saves about 39%
-  of the light for the same image quality, close to an oracle (41%).
-- On an unseen microscope, the same strategy costs quality compared with spreading the light
-  evenly, and a brightness rule is a disaster (−3.7 dB).
-- A free correction, **expected reduction** (uncertainty ÷ (frames already taken + 1)), keeps
-  nearly all of the saving where it exists and does no harm where it does not. A learned
-  gain network does no better.
+Light saved is measured against spreading the same light evenly, for the same image quality;
+real frames from the FMD dataset, held-out fields of view, 95% bootstrap intervals in
+[docs/ACQUISITION.md](docs/ACQUISITION.md).
 
-**Try it:** `app/index.html` runs the trained microscopy denoiser in the browser (WebGL2, no
-server) on real frames, lets you choose who decides where the light goes, and keeps score
-against even imaging. Build it with `python scripts/export_app.py`, serve with
-`python -m http.server -d app 8000`.
+| Rule for choosing where to re-image | Familiar microscopes | Unseen microscope | Denoiser beyond its training range |
+|---|---:|---:|---:|
+| **Expected reduction** = uncertainty ÷ (frames taken + 1), free | **38%** | **0%** (no harm) | **27%** |
+| Learned uncertainty alone | 39% | −5% | 15% |
+| U1 local variance (the paper's handcrafted cue) | 33% | −13% | 26% |
+| Brightness | 22% | −171% | 4% |
+| Random | −13% | −17% | −17% |
+| Greedy oracle (knows the truth) | 41% | 4% | 38% |
 
-Data: `bash scripts/get_fmd.sh`;
-microscopy denoisers and their evaluation: `bash scripts/run_step19.sh` (-> `results_fmd/`);
-the re-imaging study: `bash scripts/run_step20.sh` (-> `results_acq/`).
+1. **On microscopes the model knows, uncertainty-guided re-imaging saves about 39% of the light**
+   (+1.49 dB over even imaging at 4 frames per pixel, interval +0.90 to +2.18; better on 17 of 18
+   test images).
+2. **On a microscope it has never seen, the same strategy costs quality**, and re-imaging the
+   brightest regions is a disaster (−3.7 dB): it keeps re-imaging the same cells.
+3. **A free, count-aware rule fixes this:** dividing the uncertainty by the frames already taken
+   keeps nearly all of the saving where adaptive imaging pays and never loses to even imaging
+   where it does not. A learned gain network does no better.
+4. **Outside its training range, the uncertainty breaks before the image does:** on single frames
+   the image is only 0.4 dB worse, but the calibration error rises from 0.21 to 3.06.
+5. **Part 1 (camera noise and synthetic benchmarks):** routing patches to a bigger network by
+   uncertainty works inside the training noise range and fades at its edge, and the edge moves
+   when the models are retrained. On real camera noise the bigger network is *worse* than the
+   small one. [docs/RESULTS.md](docs/RESULTS.md)
 
-## What is compared
+*In progress:* leave-one-microscope-out (each microscope type held out in turn) with three
+training seeds, to test finding 2 beyond a single unseen microscope.
 
-| Uncertainty source | What it is | Extra cost |
+## Try it in the browser
+
+![The app: a confocal sample after several re-imaging rounds, with the light-spent map and the live score](docs/figures/app.png)
+
+[`app/index.html`](app/index.html) runs the trained denoiser in the browser on the GPU (WebGL2
+shaders written for this project, no machine-learning library, no server). It ships 25 real
+frames per sample, so re-imaging a patch adds that patch's next recorded frame. Choose a sample and
+a rule, re-image a quarter of the image at a time, and watch the score against even imaging; or
+denoise your own image. On every load it checks itself against the Python model (largest pixel
+difference 2.4 × 10⁻⁴).
+
+```bash
+python scripts/export_app.py && python -m http.server -d app 8000   # then open localhost:8000
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Frames acquired so far] --> B[Average + frames-per-pixel map]
+  B --> C[Denoising CNN with a variance head]
+  C --> D[Denoised image]
+  C --> E[Predicted error per pixel]
+  E --> F{Rule scores every 32x32 patch}
+  F -->|top 25%| G[Re-image: one more real frame]
+  G --> A
+```
+
+- **Denoiser:** a DnCNN-style network (178k parameters) whose second head predicts the variance of
+  its own error; the variance head is trained on detached features, so it cannot change the image.
+- **Honest evaluation:** each field of view's 50 frames are split once; 25 can be "acquired", the
+  other 25 form a reference that is never used as input. PSNR is corrected for the reference's own
+  small noise. Microscope types are held out entirely for the unseen condition.
+- **Every rule is compared with random and with an oracle in every round**, not only in the first:
+  in round one all rules look alike (selectivity 0.91–0.92); the differences appear later.
+
+## What is new, and what is not
+
+Adaptive illumination (CLEM, 2007), uncertainty-driven re-scanning (Ye et al., *Optics Express*
+2025) and expected-reduction sampling (SLADS, 2018; expected error reduction, 2001) already exist.
+What this project adds is the evidence of **when** uncertainty-guided acquisition helps and when
+it hurts (a new microscope, a model beyond its training range), with random and oracle references
+and repeated rounds, and a free rule that is safe in both cases. Details and references:
+[docs/NOVELTY.md](docs/NOVELTY.md).
+
+## Reproduce
+
+Everything runs on a laptop (Apple Silicon or CUDA or CPU); scripts are logged and resumable.
+
+| Step | Command | Time (M-series Mac) |
 |---|---|---|
-| Learned variance | a second output head predicting the per-pixel error variance (Kendall & Gal 2017) | free |
-| Test-time augmentation | spread of the 8 flip/rotation predictions | 7 light passes |
-| Ensemble (epistemic / total) | spread of 5 independently trained light CNNs (Lakshminarayanan et al. 2017) | 4 light passes |
-| Handcrafted + combiner | the paper's components U1-U4, U6 (U5 needs colour) + a learned combiner | CPU filters |
-| Single components | U1, U3, U6 alone (sign fixed on validation) | CPU filters |
-| Gain router (learned) | a tiny CNN that predicts where the heavy model *helps* (its error reduction), with or without the uncertainty map as input | ~15k FLOPs/pixel |
-| Random / Oracle | lower / upper reference (oracle = the true error) | none |
+| Setup, data, tests | `bash scripts/setup.sh` | ~10 min |
+| Part 1: synthetic and camera noise | `bash scripts/run_all.sh`, then `run_router.sh`, `run_wide.sh`, `run_step16.sh` | ~7 h total |
+| Part 2: microscopy data | `bash scripts/get_fmd.sh` | ~5 min |
+| Microscopy denoisers | `bash scripts/run_step19.sh` | ~1 h |
+| Where to spend the light | `bash scripts/run_step20.sh` | ~30 min |
+| Leave one microscope out × 3 seeds | `bash scripts/run_step22.sh` | ~5 h |
+| App and front-page figure | `python scripts/export_app.py`, `python scripts/make_teaser.py` | ~2 min |
 
-All sources predict the error of the **same light CNN** (8 layers × 32 channels, ~0.06M
-parameters). The **heavy CNN** is DnCNN-S size (17 × 64, ~0.56M).
+The full guide, with every option and design decision, is [docs/GUIDE.md](docs/GUIDE.md).
 
-## How each source is judged
+## Engineering
 
-1. **Ranking:** Spearman correlation with the true |error| (pixels and 32×32 patches), and
-   **sparsification / AUSE**: remove the most-uncertain pixels first; a perfect source removes
-   the largest errors first (Ilg et al., ECCV 2018).
-2. **Calibration** (sources in error units): predicted std vs observed RMSE, ENCE and NLL.
-3. **Usefulness:** route the top-*f* uncertain patches to the heavy CNN and plot PSNR against
-   GFLOPs per megapixel, **charging each source its own cost**. The oracle curve is the best any
-   router could do.
-4. **Under shift:** noise σ 15 / 25 / 50 (inside the training range 0-55), σ 70 and 90 (outside),
-   and **real** camera noise: PolyU (100 crops, references averaged over many shots), your own
-   phone bursts and, optionally, SIDD.
+- 48 tests, including end-to-end runs of every study on generated stand-in data; they run on
+  every push (CPU-only, no datasets needed).
+- Torch-free checkpoint reader and batch-norm folding: the browser model reproduces the
+  PyTorch evaluation exactly (38.289 dB both).
+- Bootstrap intervals over fields of view, several training seeds, and nothing tuned on test data.
 
-Denoising quality (PSNR / SSIM) is reported for noisy input, Gaussian, bilateral, non-local means,
-their consensus, light, light + TTA, ensemble mean and heavy.
-
-## Setup (Mac, Apple Silicon is fine)
-
-```bash
-cd ~/Downloads/UncertainDenoise
-bash scripts/setup.sh     # venv + packages + data + tests + smoke test; log in logs/setup.log
-```
-
-## Run it
-
-```bash
-# (setup.sh already ran get_data.sh: Train400, Set12, BSD68 from the DnCNN repository)
-# real noise (strongly recommended; see docs/CAPTURE.md):
-python scripts/make_phone_pairs.py data/phone_bursts data/phone_pairs
-bash scripts/run_all.sh                       # 5 light seeds + heavy + combiner + evaluation (log: logs/run_all.log)
-```
-
-`run_all.sh` takes roughly 1h45 on an M-series Mac (5 light models ~10 min each, heavy ~50 min).
-Training budgets are shorter than the original DnCNN schedule, so absolute PSNR sits a few tenths
-of a dB below published numbers; all comparisons use the same models, so they are unaffected. Individual steps:
-
-```bash
-python scripts/train.py --config configs/base.yaml configs/light.yaml --run light_s0 --set train.seed=0
-python scripts/train.py --config configs/base.yaml configs/heavy.yaml --run heavy
-python scripts/fit_handcrafted.py             # validation images only
-python scripts/evaluate.py                    # -> results/ (tables + figures)
-bash scripts/run_router.sh                    # Step 12: gain routers (+/- uncertainty input) + re-evaluation
-bash scripts/run_wide.sh                      # Step 14 diagnostic: router + combiner see sigma up to 75
-bash scripts/run_step16.sh                    # Step 16: PolyU real noise + sigma 90, then everything retrained on sigma <= 75
-python scripts/compare_runs.py results:55 results_wide:75   # Step 17: training-edge figure
-```
-
-## Outputs (`results/`)
-
-| File | Contents |
-|---|---|
-| `denoising.csv` | PSNR / SSIM per method, test set and noise condition |
-| `uncertainty.csv` | Spearman, AUSE, ENCE, NLL per source and condition |
-| `routing.csv`, `routing_summary.csv` | quality-vs-compute curves; PSNR at 25% routed and share of the oracle's gain |
-| `sparsification.csv`, `calibration.csv` | curve data behind the figures |
-| `timing.csv` | wall-clock per source (the paper's efficiency theme) |
-| `figures/` | `routing.png`, `sparsification.png`, `ause_heatmap.png`, `spearman_patch_heatmap.png`, `calibration.png`, `routing_router.png`, per-condition `example_*.png`, `training.png` |
-
-`results_wide/` holds the same files for the models trained on σ ≤ 75. `python scripts/compare_runs.py
-results:55 results_wide:75` draws selectivity against noise level for both
-(`docs/figures/training_edge.png`).
-
-## Design decisions worth knowing
-
-- **The variance head cannot change the denoised image** (`detach_var: true`, loss `mse+nll`):
-  the denoiser is exactly an MSE DnCNN, so uncertainty is compared on equal footing.
-  `loss: nll` / `beta_nll` with `detach_var: false` are available as ablations.
-- **Nothing is tuned on test data.** The combiner and component signs are fitted on 32 held-out
-  Train400 images; models use the final checkpoint of a fixed schedule.
-- **Noise is reproducible:** every method sees the identical noisy image (seeded per image and σ).
-- **Blind setting:** classical filters estimate σ themselves (Immerkær 1996), as the CNNs do.
-- **Grayscale** throughout (standard for DnCNN comparisons), so the chromatic component U5 is
-  implemented but not used; phone and SIDD images are converted to grayscale.
-
-## Layout
+## Repository
 
 ```
-configs/   base.yaml (data, training, evaluation), light.yaml, heavy.yaml, smoke.yaml,
-           router_nounc.yaml, router_wide.yaml, wide.yaml (everything on sigma <= 75), fmd.yaml
-docs/      RESULTS.md, ACQUISITION.md (Part 2), NOVELTY.md (prior work: what is and is not new),
-           CAPTURE.md (phone burst protocol), figures/
-scripts/   get_data.sh, get_polyu.sh, train.py, fit_handcrafted.py, evaluate.py, train_router.py,
-           make_phone_pairs.py, make_sidd_pairs.py, make_polyu_pairs.py, compare_runs.py,
-           get_fmd.sh, prepare_fmd.py, train_fmd.py, evaluate_fmd.py, run_step19.sh,
-           train_gain_fmd.py, acquisition_study.py, run_step20.sh, export_app.py, lomo.py,
-           run_step22.sh,
-           run_all.sh, reevaluate.sh, run_router.sh, run_wide.sh, run_step16.sh, smoke_test.sh
-src/udenoise/
-  data.py           images, patches, reproducible noise, real pairs
-  classical.py      Gaussian / bilateral / NLM / consensus, Immerkær noise estimate
-  handcrafted.py    the paper's components + combiner
-  models.py         DnCNN with variance head, FLOP counting
-  losses.py         mse, mse+nll, nll, beta-nll
-  train.py          training loop        infer.py   prediction, TTA, ensemble
-  metrics.py        PSNR, SSIM, Spearman, sparsification/AUSE, calibration
-  routing.py        uncertainty-guided routing curves
-  router.py         gain router: learns where the heavy model helps (Step 12)
-  evaluate.py       the full study      figures.py  all figures
-  realnoise.py      phone bursts, SIDD and PolyU -> clean/noisy pairs
-  fmd.py            FMD microscopy frames, independent references, re-imaging simulator (Part 2)
-  fmd_train.py      microscopy denoiser: frame mean + frames-per-pixel map in, learned variance out
-  fmd_eval.py       denoising and uncertainty on held-out and never-seen microscopes
-  fmd_acq.py        re-imaging rounds, the signals, the gain network (Step 20)
-  fmd_summary.py    light saving, gain over uniform imaging, selectivity, bootstrap intervals
-  app_export.py     torch-free checkpoint reader, batch-norm folding, numpy check, app assets
-  lomo.py           leave-one-microscope-out x seeds: train, evaluate, re-imaging study (Step 22)
-app/       index.html: the in-browser app (WebGL2 inference); app/data/ is generated
-tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
+src/udenoise/   models, training, evaluation, microscopy simulator (fmd.py), re-imaging study
+                (fmd_acq.py), summaries, figures, app export
+scripts/        one script per step, plus logged, resumable runners (run_*.sh)
+configs/        base.yaml (Part 1), fmd.yaml (Part 2), variants
+app/            index.html: the in-browser app (app/data/ is generated)
+docs/           ACQUISITION.md (Part 2), RESULTS.md (Part 1), NOVELTY.md, GUIDE.md, figures/
+tests/          unit and end-to-end tests
 ```
 
-## References
+## Data and credits
 
-- K. Zhang et al., Beyond a Gaussian Denoiser: Residual Learning of Deep CNN for Image Denoising, IEEE TIP 2017 (DnCNN; Train400 / Set12 / BSD68 via github.com/cszn/DnCNN).
-- A. Kendall, Y. Gal, What Uncertainties Do We Need in Bayesian Deep Learning for Computer Vision?, NeurIPS 2017.
-- B. Lakshminarayanan et al., Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles, NeurIPS 2017.
-- M. Seitzer et al., On the Pitfalls of Heteroscedastic Uncertainty Estimation with Probabilistic Neural Networks, ICLR 2022 (β-NLL).
-- E. Ilg et al., Uncertainty Estimates and Multi-Hypotheses Networks for Optical Flow, ECCV 2018 (sparsification, AUSE).
-- D. Levi et al., Evaluating and Calibrating Uncertainty Prediction in Regression Tasks, Sensors 2022 (ENCE).
-- J. Immerkær, Fast Noise Variance Estimation, CVIU 1996.
-- Y. Zhang et al., A Poisson-Gaussian Denoising Dataset with Real Fluorescence Microscopy Images, CVPR 2019 (FMD).
-- C. T. Ye et al., Learned, Uncertainty-driven Adaptive Acquisition for Photon-Efficient Scanning Microscopy, arXiv:2310.16102.
-- J. Xu, H. Li, Z. Liang, D. Zhang, L. Zhang, Real-world Noisy Image Denoising: A New Benchmark, arXiv:1804.02603, 2018 (PolyU real-noise dataset).
-- A. Abdelhamed, S. Lin, M. S. Brown, A High-Quality Denoising Dataset for Smartphone Cameras, CVPR 2018 (SIDD).
-- K. Yu et al., Path-Restore, IEEE TPAMI 2021; X. Kong et al., ClassSR, CVPR 2021 (related: learned routing by difficulty).
-- A. Shalini, C. J. Joshua, Learning-Based Uncertainty-Guided Adaptive Image Denoising, IEEE Access 13, 2025.
-- Prior work on adaptive acquisition, expected error reduction, cascades and uncertainty under shift: see docs/NOVELTY.md.
+FMD fluorescence microscopy (Zhang et al., CVPR 2019), PolyU real camera noise (Xu et al. 2018),
+Train400 / Set12 / BSD68 (Zhang et al., IEEE TIP 2017); each keeps its own terms and is downloaded
+by the scripts, not stored here. The code is MIT-licensed ([LICENSE](LICENSE));
+cite with [CITATION.cff](CITATION.cff).

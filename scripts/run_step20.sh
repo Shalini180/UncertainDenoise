@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 mkdir -p logs
 exec > >(tee -a logs/run_step20.log) 2>&1
 source .venv/bin/activate
+export PYTHONUNBUFFERED=1  # show progress in the log as it happens
 echo "== start $(date)"
 [ -f runs_fmd/main/final.pt ] && [ -f runs_fmd/edge/final.pt ] || bash scripts/run_step19.sh
 [ -f runs_fmd/gain_net/best.pt ] || python scripts/train_gain_fmd.py
