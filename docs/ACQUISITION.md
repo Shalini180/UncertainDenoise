@@ -316,6 +316,7 @@ Reproduce: `bash scripts/run_step22.sh` (about 5 hours on an M-series Mac, resum
 | 23 | Calibrate on a new microscope | not built: Step 22 shows almost nothing to recover |
 | 24 | Literature review: what is and is not new | done ([NOVELTY.md](NOVELTY.md)) |
 | 25 | Front page, CI, licence, citation, teaser figure | done |
+| 26 | README for a general reader: animated demo, takeaways, limitations, how the conclusion changed | done |
 
 ## Step 21: the app
 
