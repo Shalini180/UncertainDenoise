@@ -165,7 +165,7 @@ footer a,.band a{color:inherit}
 <div style="margin-top:16px"><table id="findings" class="stack"></table></div>
 <div class="cols">
   <div><b>Familiar microscopes: about 39% less light.</b><p>Re-imaging where the denoiser is unsure reaches the quality of 6.5 even frames with 4, close to an oracle that knows the truth.</p></div>
-  <div><b>Unseen microscope: it backfires.</b><p>The error is spread out there, so even spreading is already near-optimal. Learned uncertainty loses a little; brightness loses 3.7 dB by re-imaging the same cells again and again.</p></div>
+  <div><b>Unseen wide-field microscope: it backfires.</b><p>The error is spread out there, so even spreading is already near-optimal. Learned uncertainty loses a little; brightness loses 3.7 dB by re-imaging the same cells again and again. Held-out confocal and two-photon microscopes still save 31–44%: the problem is wide-field imaging, not novelty.</p></div>
   <div><b>The safe rule: expected reduction.</b><p>Uncertainty divided by (frames already taken + 1). Free, almost as good where adaptive imaging pays, and never worse than even imaging where it does not.</p></div>
 </div>
 </div></section>
@@ -495,7 +495,7 @@ async function fetchBytes(url, total, onp) { const r = await fetch(url); if (!r.
   const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer; }
 function findingsTable(rows) {
   const L = {expected_reduction:'Expected reduction', learned_variance:'Learned uncertainty', gain_net:'Gain network (trained)', U1:'U1, local variance', intensity:'Brightness', random:'Random', oracle:'Oracle'};
-  const C = [['seen', 'Familiar microscopes'], ['unseen', 'Unseen microscope'], ['seen_edge', 'Beyond training range']];
+  const C = [['seen', 'Familiar microscopes'], ['unseen', 'Unseen wide-field microscope'], ['seen_edge', 'Beyond training range']];
   const pct = v => { const r = Math.round(v * 100); return (r === 0 ? '0' : String(r).replace('-', '−')) + '%'; };
   const cell = (r, lab) => { if (!r) return `<td data-l="${lab}">not tested</td>`; const s = r.light_saving, g = r.gain_vs_uniform_end;
     return `<td data-l="${lab}"><b class="${Math.round(s * 100) >= 0 ? 'pos' : 'neg'}" style="font-weight:600">${pct(s)}</b><small>${fmt(g, 2, true)} dB [${fmt(r.gain_end_ci_lo, 2, true)}, ${fmt(r.gain_end_ci_hi, 2, true)}]</small></td>`; };

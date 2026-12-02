@@ -111,7 +111,7 @@ def main() -> None:
     for sp in ("top", "right", "left"):
         ax.spines[sp].set_visible(False)
     ax.tick_params(axis="y", length=0)
-    ax.set_title("Familiar microscope (solid) vs. unseen one (faded)", fontsize=12, loc="left",
+    ax.set_title("Familiar microscopes (solid) vs. an unseen wide-field one (faded)", fontsize=12, loc="left",
                  color="#111614")
     fig.savefig(resolve(args.out), dpi=150, bbox_inches="tight")
     print(f"figure -> {args.out}")

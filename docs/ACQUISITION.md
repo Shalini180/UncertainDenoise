@@ -184,7 +184,8 @@ denoiser; the gain network was trained for the main denoiser only, so it is not 
    95% interval +0.90 to +2.18), beats uniform imaging on 17 of 18 fields of view, and comes
    close to the oracle (41%). The cells carry the error, and every reasonable signal finds
    them.
-2. **On an unseen microscope, adaptive re-imaging mostly costs light.** Even the oracle gains
+2. **On an unseen microscope, adaptive re-imaging mostly costs light.** *(Step 22 below narrows
+   this: it holds for the wide-field microscope, not for unseen microscopes in general.)* Even the oracle gains
    only 0.16 dB there, because on these wide-field images the error is spread over the whole
    field and spreading the light evenly is already close to the best policy. The learned
    variance loses 0.19 dB to uniform imaging (interval −0.25 to −0.14), U1 loses 0.46 dB,
@@ -231,6 +232,69 @@ once; the denoiser's 21-pixel receptive field is smaller than a 32-pixel patch).
 brightness rule is a simple stand-in for the intensity baseline in Ye et al., not their exact
 procedure.
 
+## Step 22 results: leave one microscope out
+
+*Seed 0 of 3 for every fold; seeds 1 and 2 are running and will add the spread across training
+runs.* Each fold trains the denoiser on two microscope types and holds out the third entirely.
+Light saved against even imaging at 4 frames per pixel, on 30 fields of view of the held-out
+microscope:
+
+| Rule | Confocal held out | Two-photon held out | Wide-field held out |
+|---|---|---|---|
+| Expected reduction | 44% | 31% | 0% |
+| Learned uncertainty | 43% | 37% | −6% |
+| U1 (paper) | 43% | 35% | −14% |
+| Brightness | 34% | 11% | −171% |
+| Random | −14% | −14% | −17% |
+| Greedy oracle | 46% | 29% | 4% |
+
+**This corrects Step 20.** A new microscope is not, by itself, the problem: on held-out confocal
+and two-photon microscopes, uncertainty-guided re-imaging saves as much light as on familiar
+ones (31–44% with expected reduction). The failure seen in Step 20 belongs to the wide-field
+microscope. Broken down by microscope type (PSNR gain over even imaging at 4×, dB; "n" counts
+fields of view):
+
+| Images | n | Expected reduction | Learned uncertainty | U1 (paper) | Brightness | Random | Greedy oracle |
+|---|---|---|---|---|---|---|---|
+| Confocal, trained on it | 20 | +1.55 | +1.53 | +1.28 | +0.76 | −0.25 | +1.54 |
+| Confocal, held out | 30 | +1.42 | +1.36 | +1.36 | +0.96 | −0.30 | +1.49 |
+| Two-photon, trained on it | 16 | +1.36 | +1.33 | +1.14 | +0.73 | −0.52 | +1.62 |
+| Two-photon, held out | 30 | +0.93 | +1.19 | +1.10 | +0.28 | −0.34 | +0.84 |
+| Wide-field, trained on it | 12 | +0.51 | +0.67 | +0.71 | −0.88 | −0.36 | +0.75 |
+| Wide-field, held out | 30 | −0.01 | −0.21 | −0.50 | −3.73 | −0.59 | +0.16 |
+
+- **Wide-field images have about half as much to gain even when the model was trained on
+  them** (oracle +0.75 dB, against about +1.5 dB for confocal and two-photon), and brightness
+  loses there in every fold. When the wide-field microscope is also unseen, almost nothing can
+  be gained (oracle +0.16 dB), so every imperfect rule loses. A plausible reason, not tested
+  here: a wide-field microscope collects out-of-focus light, so its noise and error are spread
+  over the whole field instead of sitting on the bright structures, as they do with the optical
+  sectioning of confocal and two-photon microscopes.
+- **Expected reduction is never below even imaging** in any fold (worst −0.01 dB) and stays
+  within a few points of the best rule wherever there is light to save. Learned uncertainty is
+  as good or slightly better on the held-out two-photon microscope and loses only on wide-field.
+- **Brightness is unreliable:** good on confocal, weak on two-photon, harmful on wide-field.
+- The greedy oracle again lands below some rules on the held-out two-photon microscope (+0.84
+  against +1.19 dB): it is a reference, not a ceiling.
+
+Familiar microscopes in the same runs (held-out fields of view of the two training
+microscope types; folds that train on wide-field include wide-field test images, which pulls
+their average down):
+
+| Rule | Confocal held out | Two-photon held out | Wide-field held out |
+|---|---|---|---|
+| Expected reduction | 29% | 33% | 38% |
+| Learned uncertainty | 27% | 35% | 39% |
+| U1 (paper) | 25% | 33% | 33% |
+| Brightness | 1% | 5% | 22% |
+| Random | −14% | −13% | −13% |
+| Greedy oracle | 31% | 37% | 41% |
+
+What this means for Step 23 (calibrating on a new microscope): on held-out confocal and
+two-photon microscopes there is nothing to repair, and on the held-out wide-field microscope the
+best possible rule saves only 4%, which expected reduction already matches without harm. A
+calibration step would have almost nothing to recover, so it is not built.
+
 ## Steps
 
 | Step | What | Status |
@@ -239,7 +303,10 @@ procedure.
 | 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | done (results above) |
 | 20 | Re-imaging study: 7 signals (incl. a gain network and the free "expected reduction"), 12 rounds, familiar / unseen / beyond-range conditions, bootstrap intervals, figures | done (results above) |
 | 21 | In-browser app: the trained denoiser on WebGL2, live re-imaging with real frames, strategy comparison, your own image | done (`app/`, see below) |
-| 22 | Leave one microscope out (train on two microscope types, test on the third) x 3 training seeds: does the familiar / unseen pattern hold for every microscope? | built; `bash scripts/run_step22.sh` |
+| 22 | Leave one microscope out (train on two microscope types, test on the third) x 3 training seeds: does the familiar / unseen pattern hold for every microscope? | seed 0 done (results above); seeds 1–2 running |
+| 23 | Calibrate on a new microscope | not built: Step 22 shows almost nothing to recover |
+| 24 | Literature review: what is and is not new | done ([NOVELTY.md](NOVELTY.md)) |
+| 25 | Front page, CI, licence, citation, teaser figure | done |
 
 ## Step 21: the app
 

@@ -6,13 +6,14 @@
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![paper](https://img.shields.io/badge/extends-IEEE%20Access%202025-00629b.svg)](https://doi.org/10.1109/ACCESS.2025.3640164)
 
-![One real sample: a noisy frame, the denoised image, where not to trust it, and where the next light went; and the light each rule saves on a familiar and an unseen microscope](docs/figures/teaser.png)
+![One real sample: a noisy frame, the denoised image, where not to trust it, and where the next light went; and the light each rule saves on familiar microscopes and an unseen wide-field one](docs/figures/teaser.png)
 
 Every exposure damages a living sample, so a fluorescence microscope should image again only where
 it matters. This project trains a denoiser that also predicts **where it is likely to be wrong**,
 then tests, on real recordings from confocal, two-photon and wide-field microscopes, whether that
-prediction is a good guide for **where to spend the next light**. The answer depends on whether
-the microscope is one the model knows, and a one-line rule handles both cases.
+prediction is a good guide for **where to spend the next light**. Usually it is, saving 30–45% of
+the light; on an unseen wide-field microscope it is not, and a one-line rule is safe in both
+cases.
 
 It extends my IEEE Access paper on uncertainty-guided denoising
 ([Shalini & Joshua, 2025](https://doi.org/10.1109/ACCESS.2025.3640164)) from handcrafted
@@ -20,36 +21,38 @@ uncertainty and classical filters to learned uncertainty, real noise and adaptiv
 
 ## Key findings
 
-Light saved is measured against spreading the same light evenly, for the same image quality;
-real frames from the FMD dataset, held-out fields of view, 95% bootstrap intervals in
-[docs/ACQUISITION.md](docs/ACQUISITION.md).
+Light saved is measured against spreading the same light evenly, for the same image quality, on
+real frames (FMD dataset, held-out fields of view). "Held out" means the denoiser never saw that
+microscope type in training (leave-one-microscope-out; seed 0 of 3, seeds 1–2 running).
+Intervals and per-run numbers: [docs/ACQUISITION.md](docs/ACQUISITION.md).
 
-| Rule for choosing where to re-image | Familiar microscopes | Unseen microscope | Denoiser beyond its training range |
-|---|---:|---:|---:|
-| **Expected reduction** = uncertainty ÷ (frames taken + 1), free | **38%** | **0%** (no harm) | **27%** |
-| Learned uncertainty alone | 39% | −5% | 15% |
-| U1 local variance (the paper's handcrafted cue) | 33% | −13% | 26% |
-| Brightness | 22% | −171% | 4% |
-| Random | −13% | −17% | −17% |
-| Greedy oracle (knows the truth) | 41% | 4% | 38% |
+| Rule for choosing where to re-image | Familiar microscopes | Confocal held out | Two-photon held out | Wide-field held out | Denoiser beyond its training range |
+|---|---:|---:|---:|---:|---:|
+| **Expected reduction** = uncertainty ÷ (frames taken + 1), free | **38%** | **44%** | **31%** | **0%** | **27%** |
+| Learned uncertainty alone | 39% | 43% | 37% | −6% | 15% |
+| U1 local variance (the paper's handcrafted cue) | 33% | 43% | 35% | −14% | 26% |
+| Brightness | 22% | 34% | 11% | −171% | 4% |
+| Random | −13% | −14% | −14% | −17% | −17% |
+| Greedy oracle (knows the truth) | 41% | 46% | 29% | 4% | 38% |
 
-1. **On microscopes the model knows, uncertainty-guided re-imaging saves about 39% of the light**
-   (+1.49 dB over even imaging at 4 frames per pixel, interval +0.90 to +2.18; better on 17 of 18
-   test images).
-2. **On a microscope it has never seen, the same strategy costs quality**, and re-imaging the
-   brightest regions is a disaster (−3.7 dB): it keeps re-imaging the same cells.
-3. **A free, count-aware rule fixes this:** dividing the uncertainty by the frames already taken
-   keeps nearly all of the saving where adaptive imaging pays and never loses to even imaging
-   where it does not. A learned gain network does no better.
+1. **Uncertainty-guided re-imaging saves about 30–45% of the light** for the same image quality,
+   on familiar microscopes (+1.49 dB over even imaging at 4 frames per pixel, interval +0.90 to
+   +2.18) and on held-out confocal and two-photon microscopes alike.
+2. **The exception is the wide-field microscope, not novelty as such.** Wide-field images have
+   about half as much to gain even when the model was trained on them; when the model has never
+   seen one, almost nothing can be gained (oracle +0.16 dB), learned uncertainty and U1 lose a
+   little, and re-imaging the brightest regions is a disaster (−3.7 dB): it keeps re-imaging the
+   same cells.
+3. **A free, count-aware rule is safe everywhere:** dividing the uncertainty by the frames
+   already taken keeps nearly all of the saving wherever there is one and never falls below even
+   imaging (worst case −0.01 dB). A learned gain network does no better.
 4. **Outside its training range, the uncertainty breaks before the image does:** on single frames
-   the image is only 0.4 dB worse, but the calibration error rises from 0.21 to 3.06.
+   the image is only 0.4 dB worse, but the calibration error rises from 0.21 to 3.06, and
+   uncertainty-guided re-imaging keeps only a third of its saving.
 5. **Part 1 (camera noise and synthetic benchmarks):** routing patches to a bigger network by
    uncertainty works inside the training noise range and fades at its edge, and the edge moves
    when the models are retrained. On real camera noise the bigger network is *worse* than the
    small one. [docs/RESULTS.md](docs/RESULTS.md)
-
-*In progress:* leave-one-microscope-out (each microscope type held out in turn) with three
-training seeds, to test finding 2 beyond a single unseen microscope.
 
 ## Try it in the browser
 
@@ -92,8 +95,9 @@ flowchart LR
 Adaptive illumination (CLEM, 2007), uncertainty-driven re-scanning (Ye et al., *Optics Express*
 2025) and expected-reduction sampling (SLADS, 2018; expected error reduction, 2001) already exist.
 What this project adds is the evidence of **when** uncertainty-guided acquisition helps and when
-it hurts (a new microscope, a model beyond its training range), with random and oracle references
-and repeated rounds, and a free rule that is safe in both cases. Details and references:
+it hurts (a wide-field microscope the model has not seen, a model beyond its training range),
+tested by holding out each microscope type in turn, with random and oracle references and
+repeated rounds, and a free rule that is safe in every case tested. Details and references:
 [docs/NOVELTY.md](docs/NOVELTY.md).
 
 ## Reproduce
