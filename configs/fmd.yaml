@@ -85,3 +85,11 @@ lomo:
     - {name: hold_confocal, train: ["TwoPhoton_*", "WideField_*"], test: ["Confocal_*"]}
     - {name: hold_twophoton, train: ["Confocal_*", "WideField_*"], test: ["TwoPhoton_*"]}
     - {name: hold_widefield, train: ["Confocal_*", "TwoPhoton_*"], test: ["WideField_*"]}
+
+# Step 27: know before you adapt (scripts/run_step27.sh). Label-free forecasts of the light
+# saving from pilot frames, and one-pass allocations, on every Step 22 image (+ Step 20 edge).
+forecast:
+  device: auto
+  dose: 4              # light budget, frames per pixel on average (as in Steps 20 and 22)
+  alpha_counts: [1, 2, 4]  # even-imaging counts for the network's own decay exponent
+  include_edge: true

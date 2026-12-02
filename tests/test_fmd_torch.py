@@ -182,3 +182,39 @@ def test_lomo_end_to_end(fake_fmd, tmp_path):
     run_lomo(cfg, tmp_path / "runs", tmp_path / "out", seeds=[0])  # resumes: nothing retrained
     assert (tmp_path / "runs" / "hold_confocal_s0" / "final.pt").stat().st_mtime == mtime
     assert len(collect(cfg, tmp_path / "out")) == len(agg)
+
+
+def test_forecast_end_to_end(fake_fmd, tmp_path):
+    import numpy as np
+
+    from udenoise.forecast import report
+    from udenoise.forecast_run import run_forecast
+    from udenoise.lomo import run_lomo
+
+    fmd.build_cache(fake_fmd, tmp_path / "cache")
+    cfg = {
+        "fmd": {"cache": str(tmp_path / "cache"), "n_ref": 4, "patch": 16, "seed": 0,
+                "test_fovs": ["19"], "val_fovs": ["2"], "train_configs": [], "shift_configs": []},
+        "fmd_model": {"depth": 3, "width": 8},
+        "fmd_train": {"seed": 0, "device": "cpu", "count_range": [1, 4], "crop": 32, "batch": 2,
+                      "iters": 2, "lr": 1e-3, "loss": "mse+nll", "val_every": 2,
+                      "val_counts": [1], "num_workers": 0},
+        "fmd_eval": {"device": "cpu", "models": {}},
+        "fmd_acq": {"device": "cpu", "rounds": 2, "frac": 0.25, "uniform_counts": [1, 2, 4],
+                    "n_boot": 10, "signals": [], "conditions": []},
+        "lomo": {"seeds": [0], "unseen_max_fovs": 2, "denoise_counts": [1],
+                 "signals": ["expected_reduction", "oracle"],
+                 "folds": [{"name": "hold_widefield", "train": ["Confocal_*", "TwoPhoton_*"],
+                            "test": ["WideField_*"]}]},
+        "forecast": {"device": "cpu", "dose": 4, "include_edge": False, "alpha_counts": [1, 2]},
+    }
+    run_lomo(cfg, tmp_path / "runs", tmp_path / "out")
+    df = run_forecast(cfg, tmp_path / "fc", tmp_path / "runs", tmp_path / "out")
+    assert set(df["cond"]) == {"seen", "unseen"} and len(df) == 2 + 2
+    for c in ("psnr_oneshot", "psnr_probe_pred", "psnr_probe_meas", "psnr_even", "F_meas_probe"):
+        assert np.isfinite(df[c]).all(), c
+    mtime = (tmp_path / "fc" / "runs" / "hold_widefield_s0.csv").stat().st_mtime
+    run_forecast(cfg, tmp_path / "fc", tmp_path / "runs", tmp_path / "out")  # resumes
+    assert (tmp_path / "fc" / "runs" / "hold_widefield_s0.csv").stat().st_mtime == mtime
+    t = report(df)
+    assert len(t["realized"]) == len(df) and np.isfinite(t["realized"]["gain_oneshot"]).all()
