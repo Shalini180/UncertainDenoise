@@ -127,7 +127,108 @@ Unseen wide-field microscope
 - Unexplained: the edge CNN's learned variance ranks unseen-microscope errors poorly at 8 frames
   (0.47) but not at 4 or 16. One training run per model; not interpreted.
 
-Step 20 asks what this means for the decision that matters: **where to spend the light.**
+Step 20 asks what this means for the decision that matters: **where to spend the light** (next section).
+
+## Step 20 results: where to spend the light
+
+Start: every patch imaged with one frame. Each of 12 rounds re-images the 25% of patches a
+signal ranks highest with one more real frame, so the light dose goes from 1 to 4 frames per
+pixel on average. Every signal is compared with **uniform imaging**: the same total light spread
+evenly (4 frames everywhere). "Light saved" is how much less light the adaptive run needs than
+uniform imaging for the same final quality (for example, 4 frames instead of 6.5 is 39%). 95%
+intervals are bootstrapped over fields of view.
+
+**Familiar microscopes** (18 held-out fields of view, main denoiser)
+
+| Signal | PSNR vs uniform at dose 4 (dB) [95% CI] | Beats uniform | Light saved | Selectivity, round 1 | Selectivity, all rounds [95% CI] |
+|---|---|---|---|---|---|
+| Learned variance (free) | +1.49 [+0.90, +2.18] | 17/18 | 39% | 0.91 | 0.55 [0.38, 0.74] |
+| Expected reduction (free) | +1.45 [+0.81, +2.17] | 17/18 | 38% | 0.91 | 0.53 [0.34, 0.73] |
+| Gain network (learned) | +1.35 [+0.73, +2.04] | 17/18 | 36% | 0.91 | 0.46 [0.25, 0.66] |
+| U1, handcrafted (paper) | +1.24 [+0.59, +1.94] | 15/18 | 33% | 0.92 | 0.46 [0.26, 0.67] |
+| Brightness | +0.77 [+0.02, +1.50] | 10/18 | 22% | 0.91 | 0.36 [0.11, 0.55] |
+| Random | -0.36 [-0.52, -0.23] | 2/18 | -13% | 0.04 | 0.00 [-0.02, 0.04] |
+| Oracle (true gain) | +1.61 [+0.96, +2.43] | 18/18 | 41% | 1.00 | 1 |
+
+**Unseen wide-field microscope** (60 fields of view, main denoiser)
+
+| Signal | PSNR vs uniform at dose 4 (dB) [95% CI] | Beats uniform | Light saved | Selectivity, round 1 | Selectivity, all rounds [95% CI] |
+|---|---|---|---|---|---|
+| Learned variance (free) | -0.19 [-0.25, -0.14] | 10/60 | -5% | 0.37 | 0.37 [0.34, 0.39] |
+| Expected reduction (free) | -0.01 [-0.02, +0.00] | 16/60 | -0% | 0.37 | 0.50 [0.48, 0.51] |
+| Gain network (learned) | -0.04 [-0.05, -0.02] | 16/60 | -1% | 0.34 | 0.48 [0.46, 0.49] |
+| U1, handcrafted (paper) | -0.46 [-0.55, -0.38] | 5/60 | -13% | 0.33 | 0.20 [0.17, 0.24] |
+| Brightness | -3.71 [-3.79, -3.63] | 0/60 | -171% | 0.14 | -1.10 [-1.13, -1.07] |
+| Random | -0.58 [-0.61, -0.56] | 0/60 | -17% | -0.00 | -0.00 [-0.01, 0.00] |
+| Oracle (true gain) | +0.16 [+0.15, +0.17] | 60/60 | 4% | 1.00 | 1 |
+
+**Familiar microscopes, denoiser never trained on single frames** (18 fields of view, edge
+denoiser; the gain network was trained for the main denoiser only, so it is not used here)
+
+| Signal | PSNR vs uniform at dose 4 (dB) [95% CI] | Beats uniform | Light saved | Selectivity, round 1 | Selectivity, all rounds [95% CI] |
+|---|---|---|---|---|---|
+| Learned variance (free) | +0.51 [-0.16, +1.15] | 11/18 | 15% | 0.87 | 0.35 [0.07, 0.56] |
+| Expected reduction (free) | +0.96 [+0.36, +1.55] | 14/18 | 27% | 0.87 | 0.42 [0.21, 0.62] |
+| U1, handcrafted (paper) | +0.92 [+0.25, +1.64] | 13/18 | 26% | 0.90 | 0.37 [0.14, 0.61] |
+| Brightness | +0.11 [-0.55, +0.88] | 9/18 | 4% | 0.89 | 0.23 [-0.01, 0.48] |
+| Random | -0.44 [-0.62, -0.29] | 0/18 | -17% | 0.04 | 0.00 [-0.02, 0.03] |
+| Oracle (true gain) | +1.48 [+0.87, +2.30] | 18/18 | 38% | 1.00 | 1 |
+
+![PSNR against light dose, relative to uniform imaging](figures/acq_curves.png)
+
+**What this shows**
+
+1. **On familiar microscopes, uncertainty-guided re-imaging saves about 39% of the light.**
+   Re-imaging by learned variance reaches the quality of 6.5 uniform frames with 4 (+1.49 dB,
+   95% interval +0.90 to +2.18), beats uniform imaging on 17 of 18 fields of view, and comes
+   close to the oracle (41%). The cells carry the error, and every reasonable signal finds
+   them.
+2. **On an unseen microscope, adaptive re-imaging mostly costs light.** Even the oracle gains
+   only 0.16 dB there, because on these wide-field images the error is spread over the whole
+   field and spreading the light evenly is already close to the best policy. The learned
+   variance loses 0.19 dB to uniform imaging (interval −0.25 to −0.14), U1 loses 0.46 dB,
+   and **brightness loses 3.7 dB**. Brightness does not change when a patch gets more frames,
+   so it keeps re-imaging the same bright cells: on the example below, 71% of patches never get
+   a second frame while the cells get 13.
+3. **"Expected reduction" (learned variance ÷ (frames + 1)) is the safe choice.** It is free,
+   it is within 0.05 dB of the best signal on familiar microscopes (38% saved), and it is the
+   only free signal that is **not worse than uniform imaging on the unseen microscope**
+   (−0.01 dB, interval −0.02 to +0.004). It spreads light like the oracle does there, because
+   dividing by the frames already taken builds in the diminishing return of each extra frame.
+4. **When the denoiser is beyond its training range, the learned variance loses two-thirds of
+   its value** (+0.51 dB, interval −0.16 to +1.15, beating uniform imaging on only 11 of 18).
+   Step 19 showed why: on single frames its uncertainty is badly miscalibrated (ENCE 3.06).
+   Expected reduction (+0.96 dB) and the paper's U1 (+0.92 dB) keep most of the oracle's
+   +1.48 dB.
+5. **The learned gain network is no better than the free rule.** In training its validation
+   selectivity never passed that of expected reduction (0.80 against 0.83). In the study it is
+   slightly behind on familiar microscopes and level on the unseen one. This echoes Part 1, where
+   a learned router matched but did not beat uncertainty.
+6. **Judging a signal on one round hides all of this.** In the first round every signal,
+   brightness included, reaches selectivity 0.91–0.92 on familiar microscopes. The differences
+   appear in later rounds, once the light already spent starts to matter.
+7. **Uneven light has a cost of its own.** Random re-imaging is 0.36–0.58 dB *worse* than
+   uniform imaging, because each extra frame on the same patch helps less than the one before.
+   A signal has to overcome that cost before it helps at all.
+
+![selectivity per signal](figures/acq_selectivity.png)
+
+Where each signal spent its light (frames per patch at the end), one field of view each:
+
+![light map, familiar microscope](figures/acq_light_map_seen.png)
+![light map, unseen microscope](figures/acq_light_map_unseen.png)
+
+**Practical rule from these results:** re-image by *expected reduction*. It gets nearly all of
+the available saving on a familiar microscope, and when the microscope or noise level is new it
+falls back to spreading light evenly instead of wasting it. Never re-image by brightness alone.
+
+**Caveats.** Re-imaging is simulated from recorded frames, as in Ye et al.; a real scanner
+may have to re-scan whole lines rather than square patches. The unseen condition is a single
+microscope type with one kind of sample (wide-field, BPAE cells). There is one training run
+per model. True gains use the approximation described in `fmd_acq.py` (every patch re-imaged
+once; the denoiser's 21-pixel receptive field is smaller than a 32-pixel patch). Our
+brightness rule is a simple stand-in for the intensity baseline in Ye et al., not their exact
+procedure.
 
 ## Steps
 
@@ -135,5 +236,5 @@ Step 20 asks what this means for the decision that matters: **where to spend the
 |---|---|---|
 | 18 | FMD download, cache, frame split, re-imaging simulator, tests | done |
 | 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | done (results above) |
-| 20 | Re-imaging study: 7 signals (incl. a gain network and the free "expected reduction"), 12 rounds, familiar / unseen / beyond-range conditions, bootstrap intervals, figures | built; `bash scripts/run_step20.sh` |
+| 20 | Re-imaging study: 7 signals (incl. a gain network and the free "expected reduction"), 12 rounds, familiar / unseen / beyond-range conditions, bootstrap intervals, figures | done (results above) |
 | 21 | Demo app: load an image, see the "don't trust" map and where to re-image | planned |

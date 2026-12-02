@@ -140,7 +140,7 @@ def train_gain_net(cfg: dict, run_dir) -> dict:
         opt.step()
         if step % int(gc.get("val_every", 500)) == 0 or step == iters:
             v = validate_gain_net(net, den, val_fovs, device, p)
-            rec = {"step": step, "loss": float(loss), "minutes": (time.time() - t0) / 60, **v}
+            rec = {"step": step, "loss": loss.item(), "minutes": (time.time() - t0) / 60, **v}
             log.write(json.dumps(rec) + "\n")
             log.flush()
             print(

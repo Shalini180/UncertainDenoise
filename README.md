@@ -24,9 +24,19 @@ choose among classical filters. This project asks the question the paper left op
   only costs quality. There the paper's simplest component, U1 (local variance), ranks the
   real errors better than any learned signal.
 
-**Part 2 (in progress): where to spend the light.** The same question on real fluorescence
-microscopy, where the extra resource is re-imaging a region (more light) rather than a bigger
-network. Plan and status: [docs/ACQUISITION.md](docs/ACQUISITION.md); data: `bash scripts/get_fmd.sh`;
+**Part 2: where to spend the light.** The same question on real fluorescence microscopy (FMD),
+where the extra resource is re-imaging a region (more light, more damage to the sample) rather
+than a bigger network. Results: [docs/ACQUISITION.md](docs/ACQUISITION.md). In short:
+
+- On familiar microscopes, re-imaging the regions the denoiser is unsure about saves about 39%
+  of the light for the same image quality, close to an oracle (41%).
+- On an unseen microscope, the same strategy costs quality compared with spreading the light
+  evenly, and a brightness rule is a disaster (−3.7 dB).
+- A free correction, **expected reduction** (uncertainty ÷ (frames already taken + 1)), keeps
+  nearly all of the saving where it exists and does no harm where it does not. A learned
+  gain network does no better.
+
+Data: `bash scripts/get_fmd.sh`;
 microscopy denoisers and their evaluation: `bash scripts/run_step19.sh` (-> `results_fmd/`);
 the re-imaging study: `bash scripts/run_step20.sh` (-> `results_acq/`).
 
