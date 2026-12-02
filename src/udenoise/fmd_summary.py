@@ -94,3 +94,16 @@ def summarize(cdf: pd.DataFrame, udf: pd.DataFrame, n_boot: int = 1000, seed: in
             }
         )
     return pd.DataFrame(rows)
+
+
+def aggregate_runs(rows: pd.DataFrame) -> pd.DataFrame:
+    """Combine per-run study summaries (columns fold, seed, cond, signal, ...) across seeds:
+    mean, standard deviation, minimum and maximum of the gain over uniform imaging, the light
+    saving and the selectivity, plus how many seeds beat uniform imaging on average."""
+    metrics = ["gain_vs_uniform_end", "light_saving", "selectivity"]
+    g = rows.groupby(["fold", "cond", "signal"], sort=False)
+    out = g[metrics].agg(["mean", "std", "min", "max"])
+    out.columns = [f"{m}_{s}" for m, s in out.columns]
+    out["n_seeds"] = g.size()
+    out["seeds_beating_uniform"] = g["gain_vs_uniform_end"].apply(lambda s: int((s > 0).sum()))
+    return out.reset_index()

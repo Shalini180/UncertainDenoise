@@ -49,3 +49,34 @@ def test_even_subset():
     sub = even_subset(pairs, 10)
     assert len(sub) == 10 and sub[0] == pairs[0] and sub[-1] == pairs[-1]
     assert even_subset(pairs, None) == pairs and even_subset(pairs[:5], 10) == pairs[:5]
+
+
+def test_aggregate_runs():
+    from udenoise.fmd_summary import aggregate_runs
+
+    rows = pd.DataFrame(
+        [
+            {"fold": "f", "seed": s, "cond": "unseen", "signal": "er", "gain_vs_uniform_end": g,
+             "light_saving": g / 10, "selectivity": 0.5}
+            for s, g in ((0, 0.2), (1, -0.1), (2, 0.5))
+        ]
+    )
+    a = aggregate_runs(rows).iloc[0]
+    assert a["n_seeds"] == 3 and a["seeds_beating_uniform"] == 2
+    assert a["gain_vs_uniform_end_mean"] == pytest.approx(0.2)
+    assert a["gain_vs_uniform_end_min"] == pytest.approx(-0.1)
+    assert a["gain_vs_uniform_end_std"] == pytest.approx(0.3)
+
+
+def test_lomo_figure(tmp_path):
+    from udenoise.figures import lomo_figure
+
+    rows = [
+        {"fold": f, "seed": s, "cond": c, "signal": sig, "gain_vs_uniform_end": g + 0.1 * s}
+        for f in ("hold_confocal", "hold_widefield")
+        for s in (0, 1, 2)
+        for c, g in (("seen", 1.0), ("unseen", -0.2))
+        for sig in ("learned_variance", "expected_reduction", "random", "oracle")
+    ]
+    lomo_figure(pd.DataFrame(rows), tmp_path / "lomo.png")
+    assert (tmp_path / "lomo.png").stat().st_size > 20_000

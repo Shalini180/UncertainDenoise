@@ -238,6 +238,7 @@ procedure.
 | 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | done (results above) |
 | 20 | Re-imaging study: 7 signals (incl. a gain network and the free "expected reduction"), 12 rounds, familiar / unseen / beyond-range conditions, bootstrap intervals, figures | done (results above) |
 | 21 | In-browser app: the trained denoiser on WebGL2, live re-imaging with real frames, strategy comparison, your own image | done (`app/`, see below) |
+| 22 | Leave one microscope out (train on two microscope types, test on the third) x 3 training seeds: does the familiar / unseen pattern hold for every microscope? | built; `bash scripts/run_step22.sh` |
 
 ## Step 21: the app
 

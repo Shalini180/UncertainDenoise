@@ -567,3 +567,42 @@ def acquisition_figures(results: Path) -> list[Path]:
         light_map_figure(results / "examples.npz", cond, p)
         made.append(p)
     return made
+
+
+def lomo_figure(runs: pd.DataFrame, path: Path) -> None:
+    """Gain over uniform imaging at 4x per signal, for each held-out microscope: filled markers
+    on familiar microscopes, open markers on the held-out one, one marker per training seed."""
+    from .lomo import FOLD_TITLES
+
+    folds = list(dict.fromkeys(runs["fold"]))
+    sigs = [s for s in ACQ_COLORS if s in set(runs["signal"])]
+    fig, axes = plt.subplots(1, len(folds), figsize=(4.6 * len(folds), 3.9), squeeze=False,
+                             sharey=True)
+    for ax, fold in zip(axes[0], folds, strict=True):
+        f = runs[runs["fold"] == fold]
+        for i, sig in enumerate(sigs):
+            for dx, cond, filled in ((-0.17, "seen", True), (0.17, "unseen", False)):
+                v = f[(f["signal"] == sig) & (f["cond"] == cond)]["gain_vs_uniform_end"]
+                if not len(v):
+                    continue
+                col = ACQ_COLORS[sig]
+                ax.scatter([i + dx] * len(v), v, s=26, color=col if filled else "none",
+                           edgecolors=col, linewidths=1.5, zorder=3)
+                ax.plot([i + dx - 0.12, i + dx + 0.12], [v.mean()] * 2, color=col, linewidth=2.5)
+        ax.axhline(0, color=TEXT2, linewidth=1)
+        ax.set_xticks(range(len(sigs)), [ACQ_LABELS[s].split(" (")[0].split(",")[0] for s in sigs],
+                      rotation=30, ha="right", fontsize=8.5)
+        _style(ax, FOLD_TITLES.get(fold, fold))
+        ax.set_ylabel("PSNR vs uniform imaging at 4x (dB)", fontsize=8.5, color=TEXT2)
+    handles = [
+        plt.Line2D([], [], marker="o", linestyle="", color=TEXT2, label="familiar microscopes"),
+        plt.Line2D([], [], marker="o", linestyle="", markerfacecolor="none", color=TEXT2,
+                   label="held-out microscope"),
+        plt.Line2D([], [], color=TEXT2, linewidth=2.5, label="mean over seeds"),
+    ]
+    fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=8.5, frameon=False)
+    fig.suptitle("Does adaptive re-imaging survive a new microscope? One marker per training seed",
+                 x=0.01, ha="left", fontsize=11, color=TEXT)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.savefig(path, dpi=200)
+    plt.close(fig)

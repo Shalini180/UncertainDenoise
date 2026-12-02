@@ -148,3 +148,37 @@ def test_app_export_matches_torch(tmp_path):
     assert np.allclose(logvar, tl[0, 0].numpy(), atol=1e-4)
     js = model_json(folded)
     assert len(js["body"]) == 3 and js["body"][0]["shape"] == [3, 3, 2, 8]
+
+
+def test_lomo_end_to_end(fake_fmd, tmp_path):
+    import pandas as pd
+
+    from udenoise.lomo import collect, run_lomo
+
+    fmd.build_cache(fake_fmd, tmp_path / "cache")
+    cfg = {
+        "fmd": {"cache": str(tmp_path / "cache"), "n_ref": 4, "patch": 16, "seed": 0,
+                "test_fovs": ["19"], "val_fovs": ["2"], "train_configs": [], "shift_configs": []},
+        "fmd_model": {"depth": 3, "width": 8},
+        "fmd_train": {"seed": 0, "device": "cpu", "count_range": [1, 4], "crop": 32, "batch": 2,
+                      "iters": 2, "lr": 1e-3, "loss": "mse+nll", "val_every": 2,
+                      "val_counts": [1], "num_workers": 0},
+        "fmd_eval": {"device": "cpu", "models": {}},
+        "fmd_acq": {"device": "cpu", "rounds": 2, "frac": 0.25, "uniform_counts": [1, 2, 4],
+                    "n_boot": 10, "signals": [], "conditions": []},
+        "lomo": {"seeds": [0, 1], "unseen_max_fovs": 2, "denoise_counts": [1, 2],
+                 "signals": ["learned_variance", "expected_reduction", "random", "oracle"],
+                 "folds": [{"name": "hold_confocal", "train": ["TwoPhoton_*", "WideField_*"],
+                            "test": ["Confocal_*"]},
+                           {"name": "hold_widefield", "train": ["Confocal_*", "TwoPhoton_*"],
+                            "test": ["WideField_*"]}]},
+    }
+    agg = run_lomo(cfg, tmp_path / "runs", tmp_path / "out", seeds=[0])
+    assert set(agg["fold"]) == {"hold_confocal", "hold_widefield"}
+    assert set(agg["cond"]) == {"seen", "unseen"} and (agg["n_seeds"] == 1).all()
+    runs = pd.read_csv(tmp_path / "out" / "runs.csv")
+    assert len(runs) == 2 * 2 * 4  # folds x conditions x signals
+    mtime = (tmp_path / "runs" / "hold_confocal_s0" / "final.pt").stat().st_mtime
+    run_lomo(cfg, tmp_path / "runs", tmp_path / "out", seeds=[0])  # resumes: nothing retrained
+    assert (tmp_path / "runs" / "hold_confocal_s0" / "final.pt").stat().st_mtime == mtime
+    assert len(collect(cfg, tmp_path / "out")) == len(agg)

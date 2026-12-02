@@ -72,3 +72,16 @@ app:
     - {config: TwoPhoton_BPAE_R, fov: 20, microscope: Two-photon, sample: "Mitochondria", familiar: true}
     - {config: WideField_BPAE_B, fov: 1, microscope: Wide-field, sample: "Cell nuclei", familiar: false}
     - {config: WideField_BPAE_G, fov: 19, microscope: Wide-field, sample: "Actin filaments", familiar: false}
+
+# Step 22: leave one microscope out. Each fold trains on two microscope types and tests on the
+# third; each fold is trained with three seeds. scripts/lomo.py runs everything (resumable).
+lomo:
+  seeds: [0, 1, 2]
+  unseen_max_fovs: 30       # fields of view of the held-out microscope in the re-imaging study
+  denoise_counts: [1, 4]
+  reuse: {hold_widefield_s0: runs_fmd/main/final.pt}   # identical setting to Step 19's main model
+  signals: [learned_variance, expected_reduction, U1, intensity, random, oracle]
+  folds:
+    - {name: hold_confocal, train: ["TwoPhoton_*", "WideField_*"], test: ["Confocal_*"]}
+    - {name: hold_twophoton, train: ["Confocal_*", "WideField_*"], test: ["TwoPhoton_*"]}
+    - {name: hold_widefield, train: ["Confocal_*", "TwoPhoton_*"], test: ["WideField_*"]}
