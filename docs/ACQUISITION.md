@@ -17,7 +17,8 @@ savings. Their rescans are simulated from recorded frames, as here. As far as a 
 the paper shows, they compare uncertainty-guided re-imaging against intensity-guided re-imaging,
 but not against random or oracle choices, not against a predictor of the *gain* from re-imaging,
 and not under a shift in noise level. Those comparisons are what Part 2 adds. This is not a full
-literature review; check before claiming novelty.
+literature review; check before claiming novelty. A wider search is in
+[NOVELTY.md](NOVELTY.md).
 
 ## Data
 

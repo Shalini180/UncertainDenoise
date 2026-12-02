@@ -139,7 +139,8 @@ results:55 results_wide:75` draws selectivity against noise level for both
 ```
 configs/   base.yaml (data, training, evaluation), light.yaml, heavy.yaml, smoke.yaml,
            router_nounc.yaml, router_wide.yaml, wide.yaml (everything on sigma <= 75), fmd.yaml
-docs/      RESULTS.md, ACQUISITION.md (Part 2 plan), CAPTURE.md (phone burst protocol), figures/
+docs/      RESULTS.md, ACQUISITION.md (Part 2), NOVELTY.md (prior work: what is and is not new),
+           CAPTURE.md (phone burst protocol), figures/
 scripts/   get_data.sh, get_polyu.sh, train.py, fit_handcrafted.py, evaluate.py, train_router.py,
            make_phone_pairs.py, make_sidd_pairs.py, make_polyu_pairs.py, compare_runs.py,
            get_fmd.sh, prepare_fmd.py, train_fmd.py, evaluate_fmd.py, run_step19.sh,
@@ -184,3 +185,4 @@ tests/     unit tests + an end-to-end run with stand-in models (no torch needed)
 - A. Abdelhamed, S. Lin, M. S. Brown, A High-Quality Denoising Dataset for Smartphone Cameras, CVPR 2018 (SIDD).
 - K. Yu et al., Path-Restore, IEEE TPAMI 2021; X. Kong et al., ClassSR, CVPR 2021 (related: learned routing by difficulty).
 - A. Shalini, C. J. Joshua, Learning-Based Uncertainty-Guided Adaptive Image Denoising, IEEE Access 13, 2025.
+- Prior work on adaptive acquisition, expected error reduction, cascades and uncertainty under shift: see docs/NOVELTY.md.
