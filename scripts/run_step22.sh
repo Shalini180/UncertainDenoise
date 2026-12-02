@@ -4,6 +4,7 @@
 # re-imaging study for each. Seed 0 of every fold finishes first (~1 h 45), then seeds 1 and 2.
 #   cd ~/Downloads/UncertainDenoise && bash scripts/run_step22.sh
 set -euo pipefail
+export PYTHONUNBUFFERED=1
 if [ -z "${CAFFEINATED:-}" ] && command -v caffeinate >/dev/null; then
   CAFFEINATED=1 exec caffeinate -i bash "$0" "$@"
 fi

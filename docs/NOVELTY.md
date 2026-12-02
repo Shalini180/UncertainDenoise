@@ -26,13 +26,13 @@ systematic review: check recent preprints again before claiming novelty anywhere
    noise-level shift. Here those comparisons are the point (Step 20, and Step 22 for every
    microscope type).
 2. **When uncertainty-guided re-imaging fails, and when it does not.** Holding out each
-   microscope type in turn (Step 22): on held-out confocal and two-photon microscopes it saves as
-   much light as on familiar ones; on an unseen wide-field microscope there is almost nothing to
-   gain, uncertainty-guided re-imaging loses slightly to even imaging, and brightness-guided
-   re-imaging loses badly (−3.7 dB). Brightness is harmful on wide-field images even when the
-   model was trained on them. This is a cautionary result for intensity-based (CLEM-like)
-   schemes in particular, and it locates the failure in the microscope's image formation rather
-   than in novelty as such.
+   microscope type in turn, three training runs each (Step 22): on held-out confocal and
+   two-photon microscopes it saves as much light as on familiar ones; on an unseen wide-field
+   microscope there is almost nothing to gain, uncertainty-guided re-imaging loses slightly to
+   even imaging, and brightness-guided re-imaging loses badly (about −3.8 dB). Brightness is
+   harmful on wide-field images even when the model was trained on them. This is a cautionary
+   result for intensity-based (CLEM-like) schemes in particular, and it locates the failure in
+   the microscope's image formation rather than in novelty as such.
 3. **A free, count-aware rule that does no harm:** predicted variance ÷ (frames already taken
    + 1). The concept is expected error reduction (above); what is new is the closed form
    derived from a denoiser's learned variance for repeated-measurement averaging, needing no
@@ -64,8 +64,8 @@ independent reference (good practice; the correction itself is standard statisti
 
 > Uncertainty-guided re-imaging saves 30–45% of the light on confocal and two-photon
 > microscopes, even ones the denoiser has never seen, but not on an unseen wide-field microscope;
-> a free, count-aware expected-reduction rule keeps the saving where it exists and never loses
-> to even imaging.
+> a free, count-aware expected-reduction rule keeps the saving where it exists and ties with
+> even imaging where it does not.
 
 ## References
 

@@ -234,48 +234,54 @@ procedure.
 
 ## Step 22 results: leave one microscope out
 
-*Seed 0 of 3 for every fold; seeds 1 and 2 are running and will add the spread across training
-runs.* Each fold trains the denoiser on two microscope types and holds out the third entirely.
-Light saved against even imaging at 4 frames per pixel, on 30 fields of view of the held-out
-microscope:
+Each fold trains the denoiser on two microscope types and holds out the third entirely, and
+each fold is trained three times (seeds 0, 1, 2). Light saved against even imaging at 4 frames
+per pixel, on 30 fields of view of the held-out microscope; mean over the three runs, with the
+lowest and highest run in brackets:
 
 | Rule | Confocal held out | Two-photon held out | Wide-field held out |
 |---|---|---|---|
-| Expected reduction | 44% | 31% | 0% |
-| Learned uncertainty | 43% | 37% | −6% |
-| U1 (paper) | 43% | 35% | −14% |
-| Brightness | 34% | 11% | −171% |
-| Random | −14% | −14% | −17% |
-| Greedy oracle | 46% | 29% | 4% |
+| Expected reduction | 43% (42% to 44%) | 33% (31% to 34%) | −1% (−1% to 0%) |
+| Learned uncertainty | 43% (42% to 45%) | 34% (31% to 37%) | −7% (−9% to −6%) |
+| U1 (paper) | 43% (42% to 43%) | 33% (30% to 35%) | −15% (−16% to −14%) |
+| Brightness | 34% (33% to 35%) | 5% (−3% to 11%) | −168% (−171% to −165%) |
+| Random | −14% (−14% to −13%) | −15% (−16% to −14%) | −18% (−18% to −17%) |
+| Greedy oracle | 46% (46% to 47%) | 28% (27% to 29%) | 4% (4% to 4%) |
+
+![PSNR gain over even imaging for each rule, familiar (filled) and held-out (open) microscope, one marker per training run](figures/lomo.png)
 
 **This corrects Step 20.** A new microscope is not, by itself, the problem: on held-out confocal
 and two-photon microscopes, uncertainty-guided re-imaging saves as much light as on familiar
-ones (31–44% with expected reduction). The failure seen in Step 20 belongs to the wide-field
-microscope. Broken down by microscope type (PSNR gain over even imaging at 4×, dB; "n" counts
-fields of view):
+ones (33–43% with expected reduction). The failure seen in Step 20 belongs to the wide-field
+microscope. The three training runs agree to within a few points everywhere, so none of this is
+the luck of one run. Broken down by microscope type (PSNR gain over even imaging at 4×, dB,
+averaged over fields of view and runs; "n" counts field-of-view × run pairs):
 
 | Images | n | Expected reduction | Learned uncertainty | U1 (paper) | Brightness | Random | Greedy oracle |
 |---|---|---|---|---|---|---|---|
-| Confocal, trained on it | 20 | +1.55 | +1.53 | +1.28 | +0.76 | −0.25 | +1.54 |
-| Confocal, held out | 30 | +1.42 | +1.36 | +1.36 | +0.96 | −0.30 | +1.49 |
-| Two-photon, trained on it | 16 | +1.36 | +1.33 | +1.14 | +0.73 | −0.52 | +1.62 |
-| Two-photon, held out | 30 | +0.93 | +1.19 | +1.10 | +0.28 | −0.34 | +0.84 |
-| Wide-field, trained on it | 12 | +0.51 | +0.67 | +0.71 | −0.88 | −0.36 | +0.75 |
-| Wide-field, held out | 30 | −0.01 | −0.21 | −0.50 | −3.73 | −0.59 | +0.16 |
+| Confocal, trained on it | 60 | +1.51 | +1.45 | +1.23 | +0.72 | −0.25 | +1.50 |
+| Confocal, held out | 90 | +1.37 | +1.40 | +1.37 | +0.99 | −0.28 | +1.54 |
+| Two-photon, trained on it | 48 | +1.38 | +1.34 | +1.15 | +0.73 | −0.52 | +1.63 |
+| Two-photon, held out | 90 | +1.00 | +1.07 | +1.02 | +0.14 | −0.35 | +0.82 |
+| Wide-field, trained on it | 36 | +0.51 | +0.74 | +0.71 | −0.83 | −0.33 | +0.70 |
+| Wide-field, held out | 90 | −0.02 | −0.28 | −0.54 | −3.82 | −0.63 | +0.16 |
 
 - **Wide-field images have about half as much to gain even when the model was trained on
-  them** (oracle +0.75 dB, against about +1.5 dB for confocal and two-photon), and brightness
+  them** (oracle +0.70 dB, against about +1.5 dB for confocal and two-photon), and brightness
   loses there in every fold. When the wide-field microscope is also unseen, almost nothing can
-  be gained (oracle +0.16 dB), so every imperfect rule loses. A plausible reason, not tested
-  here: a wide-field microscope collects out-of-focus light, so its noise and error are spread
-  over the whole field instead of sitting on the bright structures, as they do with the optical
-  sectioning of confocal and two-photon microscopes.
-- **Expected reduction is never below even imaging** in any fold (worst −0.01 dB) and stays
-  within a few points of the best rule wherever there is light to save. Learned uncertainty is
-  as good or slightly better on the held-out two-photon microscope and loses only on wide-field.
-- **Brightness is unreliable:** good on confocal, weak on two-photon, harmful on wide-field.
-- The greedy oracle again lands below some rules on the held-out two-photon microscope (+0.84
-  against +1.19 dB): it is a reference, not a ceiling.
+  be gained (oracle +0.16 dB, 4% of the light), so every imperfect rule loses. A plausible
+  reason, not tested here: a wide-field microscope collects out-of-focus light, so its noise and
+  error are spread over the whole field instead of sitting on the bright structures, as they do
+  with the optical sectioning of confocal and two-photon microscopes.
+- **Expected reduction is never meaningfully below even imaging:** on the held-out wide-field
+  microscope it ties (−0.02 dB on average; runs from −0.06 to +0.005 dB, one of three above
+  zero), and wherever there is light to save it stays within a few points of the best rule.
+  Learned uncertainty is as good on held-out confocal and two-photon microscopes but loses
+  0.2–0.3 dB on the held-out wide-field one.
+- **Brightness is unreliable:** good on confocal, near zero on two-photon, harmful on
+  wide-field (−3.8 dB held out).
+- The greedy oracle lands below the uncertainty rules on the held-out two-photon microscope in
+  every run (+0.82 against about +1.0 dB): it is a reference, not a ceiling.
 
 Familiar microscopes in the same runs (held-out fields of view of the two training
 microscope types; folds that train on wide-field include wide-field test images, which pulls
@@ -283,17 +289,20 @@ their average down):
 
 | Rule | Confocal held out | Two-photon held out | Wide-field held out |
 |---|---|---|---|
-| Expected reduction | 29% | 33% | 38% |
-| Learned uncertainty | 27% | 35% | 39% |
-| U1 (paper) | 25% | 33% | 33% |
-| Brightness | 1% | 5% | 22% |
-| Random | −14% | −13% | −13% |
-| Greedy oracle | 31% | 37% | 41% |
+| Expected reduction | 27% (25% to 29%) | 34% (33% to 34%) | 39% (38% to 40%) |
+| Learned uncertainty | 28% (26% to 30%) | 34% (34% to 35%) | 39% (38% to 39%) |
+| U1 (paper) | 26% (25% to 27%) | 31% (30% to 33%) | 34% (33% to 34%) |
+| Brightness | 2% (1% to 2%) | 3% (2% to 5%) | 22% (22% to 22%) |
+| Random | −14% (−15% to −14%) | −13% (−13% to −13%) | −14% (−14% to −13%) |
+| Greedy oracle | 31% (31% to 32%) | 35% (33% to 37%) | 41% (41% to 42%) |
 
 What this means for Step 23 (calibrating on a new microscope): on held-out confocal and
 two-photon microscopes there is nothing to repair, and on the held-out wide-field microscope the
-best possible rule saves only 4%, which expected reduction already matches without harm. A
+best possible rule saves only 4%, which expected reduction already ties without harm. A
 calibration step would have almost nothing to recover, so it is not built.
+
+Reproduce: `bash scripts/run_step22.sh` (about 5 hours on an M-series Mac, resumable), then
+`python scripts/lomo.py --summary-only` to rebuild the tables and figure from `results_lomo/`.
 
 ## Steps
 
@@ -303,7 +312,7 @@ calibration step would have almost nothing to recover, so it is not built.
 | 19 | Denoiser with learned variance on FMD; input = image + frames-per-pixel map; a second "edge" model never sees single frames | done (results above) |
 | 20 | Re-imaging study: 7 signals (incl. a gain network and the free "expected reduction"), 12 rounds, familiar / unseen / beyond-range conditions, bootstrap intervals, figures | done (results above) |
 | 21 | In-browser app: the trained denoiser on WebGL2, live re-imaging with real frames, strategy comparison, your own image | done (`app/`, see below) |
-| 22 | Leave one microscope out (train on two microscope types, test on the third) x 3 training seeds: does the familiar / unseen pattern hold for every microscope? | seed 0 done (results above); seeds 1–2 running |
+| 22 | Leave one microscope out (train on two microscope types, test on the third) x 3 training seeds: does the familiar / unseen pattern hold for every microscope? | done, 3 seeds (results above) |
 | 23 | Calibrate on a new microscope | not built: Step 22 shows almost nothing to recover |
 | 24 | Literature review: what is and is not new | done ([NOVELTY.md](NOVELTY.md)) |
 | 25 | Front page, CI, licence, citation, teaser figure | done |

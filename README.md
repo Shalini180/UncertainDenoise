@@ -23,17 +23,17 @@ uncertainty and classical filters to learned uncertainty, real noise and adaptiv
 
 Light saved is measured against spreading the same light evenly, for the same image quality, on
 real frames (FMD dataset, held-out fields of view). "Held out" means the denoiser never saw that
-microscope type in training (leave-one-microscope-out; seed 0 of 3, seeds 1–2 running).
+microscope type in training (leave-one-microscope-out, mean of 3 training runs per held-out microscope).
 Intervals and per-run numbers: [docs/ACQUISITION.md](docs/ACQUISITION.md).
 
 | Rule for choosing where to re-image | Familiar microscopes | Confocal held out | Two-photon held out | Wide-field held out | Denoiser beyond its training range |
 |---|---:|---:|---:|---:|---:|
-| **Expected reduction** = uncertainty ÷ (frames taken + 1), free | **38%** | **44%** | **31%** | **0%** | **27%** |
-| Learned uncertainty alone | 39% | 43% | 37% | −6% | 15% |
-| U1 local variance (the paper's handcrafted cue) | 33% | 43% | 35% | −14% | 26% |
-| Brightness | 22% | 34% | 11% | −171% | 4% |
-| Random | −13% | −14% | −14% | −17% | −17% |
-| Greedy oracle (knows the truth) | 41% | 46% | 29% | 4% | 38% |
+| **Expected reduction** = uncertainty ÷ (frames taken + 1), free | **38%** | **43%** | **33%** | **−1%** | **27%** |
+| Learned uncertainty alone | 39% | 43% | 34% | −7% | 15% |
+| U1 local variance (the paper's handcrafted cue) | 33% | 43% | 33% | −15% | 26% |
+| Brightness | 22% | 34% | 5% | −168% | 4% |
+| Random | −13% | −14% | −15% | −18% | −17% |
+| Greedy oracle (knows the truth) | 41% | 46% | 28% | 4% | 38% |
 
 1. **Uncertainty-guided re-imaging saves about 30–45% of the light** for the same image quality,
    on familiar microscopes (+1.49 dB over even imaging at 4 frames per pixel, interval +0.90 to
@@ -41,11 +41,12 @@ Intervals and per-run numbers: [docs/ACQUISITION.md](docs/ACQUISITION.md).
 2. **The exception is the wide-field microscope, not novelty as such.** Wide-field images have
    about half as much to gain even when the model was trained on them; when the model has never
    seen one, almost nothing can be gained (oracle +0.16 dB), learned uncertainty and U1 lose a
-   little, and re-imaging the brightest regions is a disaster (−3.7 dB): it keeps re-imaging the
-   same cells.
+   little, and re-imaging the brightest regions is a disaster (about −3.8 dB): it keeps
+   re-imaging the same cells. All three training runs agree.
+   ![Leave one microscope out: gain over even imaging per rule, one marker per training run](docs/figures/lomo.png)
 3. **A free, count-aware rule is safe everywhere:** dividing the uncertainty by the frames
-   already taken keeps nearly all of the saving wherever there is one and never falls below even
-   imaging (worst case −0.01 dB). A learned gain network does no better.
+   already taken keeps nearly all of the saving wherever there is one and ties with even imaging
+   where there is none (worst of 3 runs −0.06 dB). A learned gain network does no better.
 4. **Outside its training range, the uncertainty breaks before the image does:** on single frames
    the image is only 0.4 dB worse, but the calibration error rises from 0.21 to 3.06, and
    uncertainty-guided re-imaging keeps only a third of its saving.
