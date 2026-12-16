@@ -29,6 +29,8 @@ from .fmd_train import load_fovs, predict_fmd, split_pairs
 from .forecast import allocate, decay_exponent, forecast, patch_means, spread
 from .models import get_device, load_model
 
+ALPHA_MIN, ALPHA_MAX = 0.05, 2.0  # decay exponents are clipped to this range (the model needs alpha > 0)
+
 
 def train_alpha(den, fovs, counts, patch, device) -> tuple[float, float]:
     """(alpha of the network's mean predicted variance, alpha of its true error) over even
@@ -67,7 +69,7 @@ def image_record(den, fov, alpha_train, dose, patch, device) -> dict:
     _, v2 = predict_fmd(den, a2.image(), a2.count_map(), device)
     p1, p2 = patch_means(v1, patch), patch_means(v2, patch)
     meas = patch_means((m1 - m2) ** 2 / 2, patch)
-    alpha_probe = float(np.clip(np.log(p1.mean() / p2.mean()) / np.log(2), 0.05, 2.0))
+    alpha_probe = float(np.clip(np.log(p1.mean() / p2.mean()) / np.log(2), ALPHA_MIN, ALPHA_MAX))
     rec = {"alpha_train": alpha_train, "alpha_probe": alpha_probe,
            "spread_pred": spread(p1), "spread_meas": spread(meas)}
     maps = {
@@ -125,8 +127,11 @@ def run_forecast(cfg: dict, out_dir, runs_dir="runs_lomo", lomo_dir="results_lom
             continue
         den = load_model(resolve(job["model"]), device)
         val = load_fovs(job["fmd"], split_pairs(job["fmd"], "val"))
-        a_pred, a_true = train_alpha(den, val, fcfg.get("alpha_counts", [1, 2, 4]), patch, device)
-        print(f"== {job['run']}: alpha from training images {a_pred:.2f} (true error {a_true:.2f})")
+        a_raw, a_true = train_alpha(den, val, fcfg.get("alpha_counts", [1, 2, 4]), patch, device)
+        # The error model needs alpha > 0. Clip to the same range as the per-image pilot estimate.
+        a_pred = float(np.clip(a_raw, ALPHA_MIN, ALPHA_MAX))
+        print(f"== {job['run']}: alpha from training images {a_raw:.2f}, used {a_pred:.2f} "
+              f"(true error {a_true:.2f})")
         rows, t0 = [], time.time()
         for cond in job["conditions"]:
             pairs = even_subset(split_pairs(job["fmd"], cond["split"]), cond.get("max_fovs"))
@@ -134,7 +139,7 @@ def run_forecast(cfg: dict, out_dir, runs_dir="runs_lomo", lomo_dir="results_lom
                 rec = image_record(den, f, a_pred, dose, patch, device)
                 rows.append({"run": job["run"], "cond": cond["name"], "config": f.config,
                              "fov": f.fov, "dose": dose, "acq_dir": job["acq_dir"],
-                             "alpha_train_true": a_true, **rec})
+                             "alpha_train_raw": a_raw, "alpha_train_true": a_true, **rec})
                 if (i + 1) % 10 == 0 or i + 1 == len(pairs):
                     print(f"   {cond['name']}: {i + 1}/{len(pairs)} "
                           f"({(time.time() - t0) / 60:.1f} min)")

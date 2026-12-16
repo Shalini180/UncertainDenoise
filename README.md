@@ -37,6 +37,54 @@ This extends my IEEE Access paper on uncertainty-guided denoising
 uncertainty and classical filters to learned uncertainty, real microscope noise, and the
 question the paper could not ask: what should the microscope do next?
 
+## Final project: report, video, and how to run it
+
+- **Report** (ICML format): [`docs/report/report.pdf`](docs/report/report.pdf), LaTeX source
+  alongside it.
+- **Report notebook**: [`UncertainDenoise_report.ipynb`](UncertainDenoise_report.ipynb), with a
+  PDF copy in [`UncertainDenoise_report.pdf`](UncertainDenoise_report.pdf).
+- **Video presentation** (3 min): [watch on Google Drive](https://drive.google.com/file/d/19Gkh-BqtRorDHwwRI8XT2Q4ne1hlviSf/view?usp=sharing)
+- **Code**: this repository. The high-level loop is in [How it works](#how-it-works); the
+  steps below run it.
+
+**1. Check the code in a few minutes (no datasets, CPU is fine)**
+
+```bash
+git clone https://github.com/Shalini180/UncertainDenoise.git && cd UncertainDenoise
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+python -m pytest -q          # full test suite, including end-to-end runs of every study on stand-in data
+```
+
+**2. Run the whole loop on real microscope data (about 2 hours on a laptop GPU)**
+
+Trained weights and the FMD frames are not stored in the repository (data licences), so the
+first run downloads the data and trains the denoiser. Apple Silicon (MPS), CUDA, or CPU all work;
+CPU is much slower.
+
+```bash
+bash scripts/setup.sh        # venv, packages, Part 1 data, tests, smoke test   (~10 min)
+bash scripts/get_fmd.sh      # FMD fluorescence microscopy frames               (~5 min, several GB)
+bash scripts/run_step19.sh   # train the denoiser with a variance head, evaluate (~1 h)
+bash scripts/run_step20.sh   # gain network, then re-imaging study vs random and oracle (~45 min)
+```
+
+Results land in `results_fmd/` and `results_acq/` (tables as CSV, figures as PNG). The
+leave-one-microscope-out study (`bash scripts/run_step22.sh`, ~5 h) reproduces the main
+transfer result. Every step is logged to `logs/` and can be resumed if stopped.
+
+**3. Watch it work: the in-browser demo**
+
+```bash
+python scripts/export_app.py                 # writes app/data/: weights, six real scenes, self-check
+python -m http.server -d app 8000            # then open http://localhost:8000
+```
+
+Pick a sample, pick a rule (start with *Expected reduction*), and press **Re-image next 25%**
+a few times, or **Run to 4×**. The page denoises on your GPU, shows where the network is
+unsure and where the light went, and scores the result against spreading the same light
+evenly. Try a wide-field sample to see the case where adaptive imaging does not pay off.
+
 ## Results
 
 Light saved against spreading the same light evenly, for the same image quality, on real frames
@@ -70,6 +118,21 @@ type was left out of training entirely; each of those columns is the mean of thr
 4. **Uncertainty breaks before the image does.** A network asked to denoise single frames when it
    was trained on 2–16 loses only 0.4 dB of image quality, but its calibration error rises from
    0.21 to 3.06, and learned uncertainty then keeps less than half of its saving.
+5. **You can know before you adapt (Step 27).** Under a simple model of how error falls with more
+   frames, the best split of a light budget has a closed form, and so does the light it saves:
+   Var(√v) / E[v] when error averages like 1/n, zero exactly when the error is spread evenly.
+   Computed from two pilot frames denoised separately (their disagreement measures the error, no
+   ground truth needed), that forecast ranks the real saving of 432 test images with Spearman
+   0.81. The network's own uncertainty only reaches 0.72. Used as a switch with a single
+   allocation pass, it beats twelve rounds of re-imaging on never-seen microscopes and never
+   adapts on the 90 never-seen wide-field images:
+
+   | On never-seen microscopes (dB over even imaging) | Confocal | Two-photon | Wide-field | Mean |
+   |---|---:|---:|---:|---:|
+   | Expected reduction, 12 rounds | 1.37 | 1.00 | −0.02 | 0.78 |
+   | One pass after 1 pilot frame, with the forecast switch | 1.65 | 1.06 | 0.00 | **0.90** |
+   | One pass after 2 pilot frames (both charged), with the switch | 1.84 | 0.75 | 0.00 | 0.86 |
+   | *Greedy oracle, 12 rounds* | *1.54* | *0.82* | *0.16* | *0.84* |
 
 ## What I would tell someone building this into a microscope
 
@@ -78,9 +141,11 @@ type was left out of training entirely; each of those columns is the mean of thr
 >   never meaningfully worse than even imaging in any test.
 > - **Do not steer by brightness.** It helped on confocal, barely helped on two-photon, and was
 >   badly harmful on wide-field.
+> - **Forecast before you adapt.** Take two pilot frames, denoise each on its own, and plug their
+>   disagreement into the closed-form saving. If it says there is nothing to gain, image evenly.
 > - **Check calibration once per new setup.** In both failure cases here the uncertainty was badly
->   calibrated (calibration error 0.5–0.9 on the unseen wide-field microscope and 3.06 beyond the
->   training range, against 0.12–0.37 everywhere else). A few fields of view imaged many times are enough to
+>   calibrated (calibration error 0.47 or more on the unseen wide-field microscope in every run, and
+>   3.06 beyond the training range, against 0.12–0.40 everywhere else). A few fields of view imaged many times are enough to
 >   measure it, and that is a cheap warning before trusting the network to steer the light.
 
 ## How the conclusion changed
@@ -135,8 +200,10 @@ flowchart LR
 
 Adaptive illumination (CLEM, 2007), uncertainty-driven re-scanning (Ye et al., *Optics Express*
 2025) and expected-reduction sampling (SLADS, 2018; expected error reduction, 2001) already exist.
-What this project adds is evidence of **when** uncertainty-guided acquisition helps and when it
-does not, tested by holding out each microscope type in turn with random and oracle references
+What this project adds is a closed-form account of how much light uneven allocation can save
+(optimal allocation ∝ v^(1/(1+α)), saving set by the spread of the error map), a label-free forecast
+of that saving from two pilot frames that was tested on 432 images, and evidence of **when**
+uncertainty-guided acquisition helps and when it does not, tested by holding out each microscope type in turn with random and oracle references
 over repeated rounds; the finding that brightness-guided schemes can fail badly; and a free,
 count-aware rule that was safe in every case tested. Details and references:
 [docs/NOVELTY.md](docs/NOVELTY.md).
@@ -174,8 +241,9 @@ Scripts are logged and resumable.
 | Part 1: synthetic and camera noise | `bash scripts/run_all.sh`, then `run_router.sh`, `run_wide.sh`, `run_step16.sh` | ~7 h total |
 | Microscopy data | `bash scripts/get_fmd.sh` | ~5 min |
 | Microscopy denoisers | `bash scripts/run_step19.sh` | ~1 h |
-| Where to spend the light | `bash scripts/run_step20.sh` | ~30 min |
+| Where to spend the light | `bash scripts/run_step20.sh` | ~45 min |
 | Leave one microscope out × 3 runs | `bash scripts/run_step22.sh` | ~5 h |
+| Know before you adapt (forecast, one-pass allocation) | `bash scripts/run_step27.sh` | ~5 min |
 | App and README figures | `python scripts/export_app.py`, `make_teaser.py`, `make_demo_gif.py` | ~2 min |
 
 Every option and design decision: [docs/GUIDE.md](docs/GUIDE.md).
@@ -184,7 +252,7 @@ Every option and design decision: [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Engineering
 
-- **48 tests** run on every push, CPU-only, including end-to-end runs of every study on generated
+- **54 tests** run on every push, CPU-only, including end-to-end runs of every study on generated
   stand-in data, so CI needs no datasets.
 - **The browser model matches PyTorch exactly** (38.289 dB both): a torch-free checkpoint reader,
   batch-norm folding, and a self-test against reference outputs on every page load.
