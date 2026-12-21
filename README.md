@@ -37,12 +37,8 @@ This extends my IEEE Access paper on uncertainty-guided denoising
 uncertainty and classical filters to learned uncertainty, real microscope noise, and the
 question the paper could not ask: what should the microscope do next?
 
-## Final project: report, video, and how to run it
+## Video, and how to run it
 
-- **Report** (ICML format): [`docs/report/report.pdf`](docs/report/report.pdf), LaTeX source
-  alongside it.
-- **Report notebook**: [`UncertainDenoise_report.ipynb`](UncertainDenoise_report.ipynb), with a
-  PDF copy in [`UncertainDenoise_report.pdf`](UncertainDenoise_report.pdf).
 - **Video presentation** (3 min): [watch on Google Drive](https://drive.google.com/file/d/19Gkh-BqtRorDHwwRI8XT2Q4ne1hlviSf/view?usp=sharing)
 - **Code**: this repository. The high-level loop is in [How it works](#how-it-works); the
   steps below run it.
